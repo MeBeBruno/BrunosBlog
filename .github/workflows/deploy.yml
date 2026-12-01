@@ -1,0 +1,392 @@
+name: Build RSS and Deploy Pages
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure Pages
+        id: pages
+        uses: actions/configure-pages@v5
+
+      - name: Generate rss.xml from posts.js
+        env:
+          PAGES_BASE_URL: ${{ steps.pages.outputs.base_url }}
+        run: |
+          node <<'NODE_SCRIPT'
+          'use strict';
+
+          const fs = require('node:fs');
+          const vm = require('node:vm');
+
+          const SAFE_PROTOCOLS = new Set(['http:', 'https:', 'mailto:']);
+
+          function sanitizeXmlCharacters(value) {
+            return String(value).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, '');
+          }
+
+          function normalizeText(value, fallbackText) {
+            if (typeof value !== 'string') {
+              return fallbackText;
+            }
+            const cleaned = sanitizeXmlCharacters(value).replace(/[\u200B-\u200D\uFEFF]/g, '').trim();
+            return cleaned.length > 0 ? cleaned : fallbackText;
+          }
+
+          function escapeXml(value) {
+            return sanitizeXmlCharacters(value)
+              .replace(/&/g, '&amp;')
+              .replace(/</g, '&lt;')
+              .replace(/>/g, '&gt;')
+              .replace(/"/g, '&quot;')
+              .replace(/'/g, '&apos;');
+          }
+
+          function wrapCdata(htmlContent) {
+            return `<![CDATA[${sanitizeXmlCharacters(htmlContent).replace(/]]>/g, ']]]]><![CDATA[>')}]]>`;
+          }
+
+          function parseIsoDate(dateString) {
+            if (typeof dateString !== 'string' || dateString.trim().length === 0) {
+              return null;
+            }
+            const parsed = new Date(dateString);
+            return Number.isNaN(parsed.getTime()) ? null : parsed;
+          }
+
+          function resolveAbsoluteUrl(baseUrl, candidate) {
+            if (typeof candidate !== 'string' || candidate.trim().length === 0) {
+              return '';
+            }
+            const trimmed = candidate.trim();
+            try {
+              const resolved = new URL(trimmed, `${baseUrl}/`);
+              return SAFE_PROTOCOLS.has(resolved.protocol) ? resolved.href : '';
+            } catch {
+              return '';
+            }
+          }
+
+          function stripInlineMarkup(text) {
+            if (typeof text !== 'string') {
+              return '';
+            }
+            return sanitizeXmlCharacters(text)
+              .replace(/`([^`\n]+)`/g, '$1')
+              .replace(/\[\^([a-zA-Z0-9_-]+)\]/g, '')
+              .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '$1')
+              .replace(/\{(?:rtl|ltr|sub|sup):([^}]+)\}/g, '$1')
+              .replace(/\{(?:lang|abbr):[^|}]+\|([^}]+)\}/g, '$1')
+              .replace(/\*\*([^*\n]+)\*\*/g, '$1')
+              .replace(/\*([^*\n]+)\*/g, '$1');
+          }
+
+          function renderInlineHtml(text, baseUrl, postUrl) {
+            if (typeof text !== 'string' || text.length === 0) {
+              return '';
+            }
+            const tokenPattern = /`([^`\n]+)`|\[\^([a-zA-Z0-9_-]+)\]|\[([^\]]+)\]\(([^)\s]+)\)|\{(rtl|ltr|sub|sup):([^}]+)\}|\{(lang|abbr):([^|}]+)\|([^}]+)\}|\*\*([^*\n]+)\*\*|\*([^*\n]+)\*/g;
+            let result = '';
+            let lastIndex = 0;
+            let match = tokenPattern.exec(text);
+
+            while (match !== null) {
+              if (match.index > lastIndex) {
+                result += escapeXml(text.slice(lastIndex, match.index));
+              }
+
+              if (match[1] !== undefined) {
+                result += `<code>${escapeXml(match[1])}</code>`;
+              } else if (match[2] !== undefined) {
+                const footnoteUrl = `${postUrl}#fn-${encodeURIComponent(match[2])}`;
+                result += `<sup><a href="${escapeXml(footnoteUrl)}">${escapeXml(match[2])}</a></sup>`;
+              } else if (match[3] !== undefined && match[4] !== undefined) {
+                const resolvedHref = resolveAbsoluteUrl(baseUrl, match[4]);
+                result += resolvedHref
+                  ? `<a href="${escapeXml(resolvedHref)}">${escapeXml(match[3])}</a>`
+                  : escapeXml(match[3]);
+              } else if (match[5] !== undefined && match[6] !== undefined) {
+                const directive = match[5];
+                const content = escapeXml(match[6]);
+                if (directive === 'rtl' || directive === 'ltr') {
+                  result += `<bdi dir="${directive}">${content}</bdi>`;
+                } else {
+                  result += `<${directive}>${content}</${directive}>`;
+                }
+              } else if (match[7] !== undefined && match[8] !== undefined && match[9] !== undefined) {
+                if (match[7] === 'lang') {
+                  result += `<span lang="${escapeXml(match[8])}">${escapeXml(match[9])}</span>`;
+                } else {
+                  result += `<abbr title="${escapeXml(match[9])}">${escapeXml(match[8])}</abbr>`;
+                }
+              } else if (match[10] !== undefined) {
+                result += `<strong>${escapeXml(match[10])}</strong>`;
+              } else if (match[11] !== undefined) {
+                result += `<em>${escapeXml(match[11])}</em>`;
+              }
+
+              lastIndex = tokenPattern.lastIndex;
+              match = tokenPattern.exec(text);
+            }
+
+            if (lastIndex < text.length) {
+              result += escapeXml(text.slice(lastIndex));
+            }
+            return result;
+          }
+
+          function renderBlockHtml(block, baseUrl, postUrl) {
+            if (!block || typeof block !== 'object') {
+              return '';
+            }
+            switch (block.type) {
+              case 'paragraph':
+                return `<p>${renderInlineHtml(normalizeText(block.text, ''), baseUrl, postUrl)}</p>`;
+              case 'heading': {
+                const level = Math.min(4, Math.max(2, Number(block.level) || 2));
+                return `<h${level}>${renderInlineHtml(normalizeText(block.text, ''), baseUrl, postUrl)}</h${level}>`;
+              }
+              case 'blockquote': {
+                const citeHref = resolveAbsoluteUrl(baseUrl, block.cite);
+                const citeAttr = citeHref ? ` cite="${escapeXml(citeHref)}"` : '';
+                const attribution = block.attribution
+                  ? `<footer>${renderInlineHtml(block.attribution, baseUrl, postUrl)}</footer>`
+                  : '';
+                return `<blockquote${citeAttr}><p>${renderInlineHtml(normalizeText(block.text, ''), baseUrl, postUrl)}</p>${attribution}</blockquote>`;
+              }
+              case 'code':
+                return `<pre><code>${escapeXml(typeof block.content === 'string' ? block.content : '')}</code></pre>`;
+              case 'list': {
+                const tagName = block.ordered ? 'ol' : 'ul';
+                const items = Array.isArray(block.items) ? block.items : [];
+                const renderedItems = items
+                  .map((item) => `<li>${renderInlineHtml(String(item), baseUrl, postUrl)}</li>`)
+                  .join('');
+                return `<${tagName}>${renderedItems}</${tagName}>`;
+              }
+              case 'figure': {
+                const mediaHref = resolveAbsoluteUrl(baseUrl, block.src);
+                const altText = normalizeText(block.alt, 'Keine Bildbeschreibung hinterlegt.');
+                const captionHtml = block.caption
+                  ? `<figcaption>${renderInlineHtml(block.caption, baseUrl, postUrl)}</figcaption>`
+                  : '';
+                if (!mediaHref) {
+                  return `<figure><p>[Abbildung: ${escapeXml(altText)}]</p>${captionHtml}</figure>`;
+                }
+                if (block.mediaType === 'audio' || block.mediaType === 'video') {
+                  return `<figure><p><a href="${escapeXml(mediaHref)}">${escapeXml(altText)}</a></p>${captionHtml}</figure>`;
+                }
+                return `<figure><img src="${escapeXml(mediaHref)}" alt="${escapeXml(altText)}" />${captionHtml}</figure>`;
+              }
+              case 'table': {
+                const captionHtml = block.caption
+                  ? `<caption>${renderInlineHtml(block.caption, baseUrl, postUrl)}</caption>`
+                  : '';
+                const theadHtml = Array.isArray(block.headers) && block.headers.length > 0
+                  ? `<thead><tr>${block.headers.map((header) => `<th scope="col">${renderInlineHtml(String(header), baseUrl, postUrl)}</th>`).join('')}</tr></thead>`
+                  : '';
+                const rowsHtml = Array.isArray(block.rows)
+                  ? block.rows
+                      .filter(Array.isArray)
+                      .map((row) => `<tr>${row.map((cell, columnIndex) => {
+                        const cellTag = columnIndex === 0 ? 'th' : 'td';
+                        return `<${cellTag}>${renderInlineHtml(String(cell), baseUrl, postUrl)}</${cellTag}>`;
+                      }).join('')}</tr>`)
+                      .join('')
+                  : '';
+                return `<table>${captionHtml}${theadHtml}<tbody>${rowsHtml}</tbody></table>`;
+              }
+              case 'divider':
+                return '<hr />';
+              default:
+                return '';
+            }
+          }
+
+          function buildFullArticleHtml(post, baseUrl, postUrl) {
+            const parts = [];
+            if (post.deck) {
+              parts.push(`<p><em>${renderInlineHtml(post.deck, baseUrl, postUrl)}</em></p>`);
+            }
+            for (const block of post.blocks) {
+              const html = renderBlockHtml(block, baseUrl, postUrl);
+              if (html) {
+                parts.push(html);
+              }
+            }
+            if (post.corrections.length > 0) {
+              const items = post.corrections
+                .map((entry) => {
+                  const datePrefix = entry.date ? `${escapeXml(entry.date.slice(0, 10))}: ` : '';
+                  return `<li>${datePrefix}${renderInlineHtml(normalizeText(entry.note, ''), baseUrl, postUrl)}</li>`;
+                })
+                .join('');
+              parts.push(`<h2>Korrektur- und Änderungshinweise</h2><ul>${items}</ul>`);
+            }
+            if (post.footnotes.length > 0) {
+              const items = post.footnotes
+                .map((entry) => {
+                  const id = normalizeText(String(entry.id ?? ''), '');
+                  const idAttr = id ? ` id="fn-${escapeXml(id)}"` : '';
+                  const sourceHref = resolveAbsoluteUrl(baseUrl, entry.url);
+                  const linkHtml = sourceHref
+                    ? ` <a href="${escapeXml(sourceHref)}">${escapeXml(sourceHref)}</a>`
+                    : '';
+                  return `<li${idAttr}>${renderInlineHtml(normalizeText(entry.text, ''), baseUrl, postUrl)}${linkHtml}</li>`;
+                })
+                .join('');
+              parts.push(`<h2>Anmerkungen &amp; Quellen</h2><ol>${items}</ol>`);
+            }
+            return parts.join('\n');
+          }
+
+          function loadBlogData() {
+            const sourceCode = fs.readFileSync('posts.js', 'utf8');
+            const sandbox = { window: {} };
+            vm.runInNewContext(sourceCode, sandbox, { filename: 'posts.js', timeout: 2000 });
+            const rawData = sandbox.window.BRUNO_BLOG_DATA;
+            if (!rawData || typeof rawData !== 'object') {
+              throw new Error('window.BRUNO_BLOG_DATA fehlt in posts.js.');
+            }
+
+            const siteSource = rawData.site && typeof rawData.site === 'object' ? rawData.site : {};
+            const pagesBaseUrl = (process.env.PAGES_BASE_URL || '').trim().replace(/\/+$/, '');
+            const configuredBaseUrl = normalizeText(siteSource.baseUrl, '').replace(/\/+$/, '');
+            const isPlaceholder = configuredBaseUrl.includes('benutzername.github.io');
+            const baseUrl = ((!configuredBaseUrl || isPlaceholder) && pagesBaseUrl)
+              ? pagesBaseUrl
+              : configuredBaseUrl;
+
+            if (!baseUrl) {
+              throw new Error('Weder PAGES_BASE_URL noch site.baseUrl ist gesetzt.');
+            }
+
+            const site = {
+              title: normalizeText(siteSource.title, 'Brunos Blog'),
+              subtitle: normalizeText(siteSource.subtitle, 'Blog'),
+              author: normalizeText(siteSource.author, 'Bruno'),
+              language: normalizeText(siteSource.language, 'de'),
+              baseUrl
+            };
+
+            const rawPosts = Array.isArray(rawData.posts) ? rawData.posts : [];
+            const seenSlugs = new Set();
+            const posts = [];
+
+            for (let index = 0; index < rawPosts.length; index += 1) {
+              const entry = rawPosts[index];
+              if (!entry || typeof entry !== 'object' || entry.draft === true) {
+                continue;
+              }
+              const baseSlug = normalizeText(entry.slug, `beitrag-${index + 1}`);
+              const uniqueSlug = seenSlugs.has(baseSlug) ? `${baseSlug}-${index + 1}` : baseSlug;
+              seenSlugs.add(uniqueSlug);
+
+              posts.push({
+                slug: uniqueSlug,
+                title: normalizeText(entry.title, 'Ohne Titel'),
+                deck: normalizeText(entry.deck, ''),
+                published: normalizeText(entry.published, ''),
+                updated: normalizeText(entry.updated, ''),
+                section: normalizeText(entry.section, ''),
+                tags: Array.isArray(entry.tags)
+                  ? [...new Set(entry.tags.map((tag) => normalizeText(tag, '')).filter(Boolean))]
+                  : [],
+                blocks: Array.isArray(entry.blocks) ? entry.blocks : [],
+                corrections: Array.isArray(entry.corrections) ? entry.corrections : [],
+                footnotes: Array.isArray(entry.footnotes) ? entry.footnotes : []
+              });
+            }
+
+            posts.sort((firstPost, secondPost) => {
+              const firstTime = parseIsoDate(firstPost.published)?.getTime() ?? 0;
+              const secondTime = parseIsoDate(secondPost.published)?.getTime() ?? 0;
+              return secondTime - firstTime;
+            });
+
+            return { site, posts };
+          }
+
+          function buildRssDocument({ site, posts }) {
+            const siteUrl = `${site.baseUrl}/`;
+            const feedUrl = `${site.baseUrl}/rss.xml`;
+            const latestTimestamp = posts.reduce((latest, post) => {
+              const candidate = parseIsoDate(post.updated || post.published)?.getTime() ?? 0;
+              return Math.max(latest, candidate);
+            }, 0);
+            const lastBuildDate = (latestTimestamp > 0 ? new Date(latestTimestamp) : new Date()).toUTCString();
+
+            const itemsXml = posts.map((post) => {
+              const postUrl = `${site.baseUrl}/artikel.html?slug=${encodeURIComponent(post.slug)}`;
+              const publishedDate = (parseIsoDate(post.published) ?? new Date()).toUTCString();
+              const categories = [...new Set([post.section, ...post.tags].filter(Boolean))];
+              const categoriesXml = categories
+                .map((category) => `\t\t\t<category>${escapeXml(category)}</category>`)
+                .join('\n');
+              const descriptionText = stripInlineMarkup(post.deck || post.title);
+              const fullHtml = buildFullArticleHtml(post, site.baseUrl, postUrl);
+
+              return [
+                '\t\t<item>',
+                `\t\t\t<title>${escapeXml(post.title)}</title>`,
+                `\t\t\t<link>${escapeXml(postUrl)}</link>`,
+                `\t\t\t<guid isPermaLink="true">${escapeXml(postUrl)}</guid>`,
+                `\t\t\t<pubDate>${escapeXml(publishedDate)}</pubDate>`,
+                `\t\t\t<dc:creator>${escapeXml(site.author)}</dc:creator>`,
+                categoriesXml,
+                `\t\t\t<description>${escapeXml(descriptionText)}</description>`,
+                `\t\t\t<content:encoded>${wrapCdata(fullHtml)}</content:encoded>`,
+                '\t\t</item>'
+              ].filter(Boolean).join('\n');
+            }).join('\n');
+
+            return [
+              '<?xml version="1.0" encoding="UTF-8"?>',
+              '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:dc="http://purl.org/dc/elements/1.1/">',
+              '\t<channel>',
+              `\t\t<title>${escapeXml(site.title)}</title>`,
+              `\t\t<link>${escapeXml(siteUrl)}</link>`,
+              `\t\t<description>${escapeXml(site.subtitle)}</description>`,
+              `\t\t<language>${escapeXml(site.language)}</language>`,
+              `\t\t<lastBuildDate>${escapeXml(lastBuildDate)}</lastBuildDate>`,
+              `\t\t<atom:link href="${escapeXml(feedUrl)}" rel="self" type="application/rss+xml" />`,
+              itemsXml,
+              '\t</channel>',
+              '</rss>',
+              ''
+            ].join('\n');
+          }
+
+          const blogData = loadBlogData();
+          const rssXml = buildRssDocument(blogData);
+          fs.writeFileSync('rss.xml', rssXml, 'utf8');
+          NODE_SCRIPT
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: '.'
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
