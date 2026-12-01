@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="color-scheme" content="light dark">
+	<title>Brunos Blog</title>
+	<meta name="description" content="Brunos Blog">
+	<meta name="author" content="Bruno">
+	<meta property="og:type" content="website">
+	<meta property="og:locale" content="de_DE">
+	<meta property="og:site_name" content="Brunos Blog">
+	<meta property="og:title" content="Brunos Blog">
+	<meta property="og:description" content="Brunos Blog">
+	<link rel="alternate" type="application/rss+xml" title="Brunos Blog (RSS-Feed)" href="rss.xml">
+	<link rel="stylesheet" href="style.css">
+	<script defer src="posts.js"></script>
+	<script defer src="site.js"></script>
+</head>
+<body data-page="index">
+	<a class="skip-link" href="#hauptinhalt">Direkt zum Inhalt springen</a>
+
+	<header class="site-header">
+		<div class="site-brand">
+			<a class="site-title" href="index.html" aria-current="page">Brunos Blog</a>
+			<p class="site-tagline">Blog</p>
+		</div>
+		<nav class="site-nav" aria-label="Hauptnavigation">
+			<ul class="nav-list">
+				<li><a href="index.html" aria-current="page">Beiträge</a></li>
+				<li><a href="rss.xml" type="application/rss+xml">RSS</a></li>
+			</ul>
+		</nav>
+	</header>
+
+	<main id="hauptinhalt" class="site-main" tabindex="-1">
+		<h1 class="visually-hidden">Beiträge in Brunos Blog</h1>
+
+		<nav class="tag-bar" id="tag-filter" aria-label="Nach Themen filtern"></nav>
+		<p class="visually-hidden" id="filter-status" role="status" aria-live="polite"></p>
+
+		<section class="post-list" id="post-list" aria-label="Chronologische Beitragsübersicht">
+			<noscript>
+				<div class="notice-box" role="note">
+					<p>Die Beitragsübersicht wird dynamisch aus der lokalen Beitragsdatei erzeugt. Ohne aktiviertes JavaScript stehen alle vollständigen Beiträge direkt im <a href="rss.xml">RSS-Feed</a> zum Lesen und Abonnieren bereit.</p>
+				</div>
+			</noscript>
+		</section>
+	</main>
+
+	<footer class="site-footer">
+		<p class="footer-meta">Brunos Blog</p>
+		<nav class="footer-nav" aria-label="Rechtliches und Formate">
+			<ul class="nav-list">
+				<li><a href="rss.xml" type="application/rss+xml">RSS-Feed</a></li>
+				<li><a href="impressum.html">Impressum</a></li>
+				<li><a href="datenschutz.html">Datenschutz</a></li>
+			</ul>
+		</nav>
+	</footer>
+</body>
+</html>
