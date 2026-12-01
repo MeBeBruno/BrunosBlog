@@ -1,0 +1,2349 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="color-scheme" content="light dark">
+	<title>Brunos Blog – Beitrags-Baukasten</title>
+	<style>
+		html {
+			font-family: system-ui, sans-serif;
+			line-height: 1.5;
+		}
+		body {
+			max-width: 60rem;
+			margin: 1rem auto;
+			padding: 0 1rem 4rem;
+		}
+		fieldset {
+			margin: 0 0 1.25rem;
+			padding: 0.75rem 1rem 1rem;
+		}
+		legend {
+			font-weight: 600;
+		}
+		label {
+			display: block;
+			margin-bottom: 0.6rem;
+		}
+		label.inline-label {
+			display: inline-flex;
+			align-items: center;
+			gap: 0.4rem;
+			margin-bottom: 0;
+		}
+		input[type='text'],
+		input[type='url'],
+		input[type='datetime-local'],
+		select,
+		textarea {
+			box-sizing: border-box;
+			width: 100%;
+			font: inherit;
+			padding: 0.3rem 0.4rem;
+			margin-top: 0.2rem;
+		}
+		textarea {
+			resize: vertical;
+		}
+		textarea.code-input,
+		textarea.output-area {
+			font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+			font-size: 0.9rem;
+			tab-size: 4;
+		}
+		.row {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 0.5rem;
+			align-items: center;
+		}
+		.row > label {
+			flex: 1 1 14rem;
+			margin-bottom: 0;
+		}
+		.stack {
+			display: flex;
+			flex-direction: column;
+			gap: 0.75rem;
+		}
+		.sticky-toolbar {
+			position: sticky;
+			top: 0;
+			z-index: 10;
+			background: Canvas;
+			color: CanvasText;
+			border: 1px solid GrayText;
+			padding: 0.5rem 0.75rem;
+			margin-bottom: 1rem;
+		}
+		.block-card {
+			margin-bottom: 0.75rem;
+		}
+		.block-header {
+			display: flex;
+			flex-wrap: wrap;
+			justify-content: space-between;
+			align-items: center;
+			gap: 0.5rem;
+			margin-bottom: 0.6rem;
+		}
+		.table-editor-wrap {
+			overflow-x: auto;
+			margin: 0.5rem 0;
+		}
+		.table-editor {
+			border-collapse: collapse;
+			width: 100%;
+		}
+		.table-editor th,
+		.table-editor td {
+			border: 1px solid GrayText;
+			padding: 0.25rem;
+			min-width: 8rem;
+		}
+		.table-editor input {
+			margin-top: 0;
+		}
+		.muted {
+			color: GrayText;
+			font-size: 0.9rem;
+		}
+		.preview-box {
+			border: 1px solid GrayText;
+			padding: 1rem;
+			margin-top: 0.75rem;
+		}
+		.preview-box pre {
+			overflow-x: auto;
+			border: 1px solid GrayText;
+			padding: 0.5rem;
+		}
+		.preview-box table {
+			border-collapse: collapse;
+			width: 100%;
+		}
+		.preview-box th,
+		.preview-box td {
+			border: 1px solid GrayText;
+			padding: 0.25rem 0.5rem;
+			text-align: left;
+		}
+		.preview-missing-media {
+			border: 1px dashed GrayText;
+			padding: 0.75rem;
+		}
+		dialog {
+			max-width: 30rem;
+			width: 90%;
+		}
+	</style>
+</head>
+<body>
+	<header>
+		<h1>Brunos Blog – Beitrags-Baukasten</h1>
+		<p class="row">
+			<a href="https://github.com/MeBeBruno/BrunosBlog/edit/main/posts.js" target="_blank" rel="noopener noreferrer"><strong>posts.js direkt auf GitHub bearbeiten ↗</strong></a>
+			<button type="button" id="reset-post-button">Neuer leerer Beitrag</button>
+			<span id="autosave-status" class="muted" role="status" aria-live="polite"></span>
+		</p>
+	</header>
+
+	<details id="import-details">
+		<summary>Optional: Bestehende <code>posts.js</code> laden (zum Bearbeiten alter Beiträge oder für Komplett-Export)</summary>
+		<fieldset>
+			<legend>Lokale Datei oder Beitrag laden</legend>
+			<div class="stack">
+				<label>
+					Lokale <code>posts.js</code> auswählen:
+					<input type="file" id="load-posts-file" accept=".js,text/javascript,application/javascript">
+				</label>
+				<div id="loaded-posts-controls" class="row" hidden>
+					<label>
+						Vorhandenen Beitrag auswählen:
+						<select id="loaded-posts-select"></select>
+					</label>
+					<button type="button" id="edit-selected-post-button">Zum Bearbeiten laden</button>
+					<button type="button" id="clone-selected-post-button">Als Vorlage kopieren</button>
+					<button type="button" id="detach-loaded-file-button">Datei entkoppeln</button>
+				</div>
+				<p id="import-status" class="muted" role="status" aria-live="polite"></p>
+				<hr>
+				<label>
+					Oder einzelnen Beitragscode (JS-Objekt <code>{ ... }</code>) einfügen:
+					<textarea id="paste-post-input" rows="4" class="code-input" placeholder="{ slug: '...', title: '...', blocks: [ ... ] }"></textarea>
+				</label>
+				<div class="row">
+					<button type="button" id="import-pasted-post-button">Eingefügten Beitrag laden</button>
+				</div>
+			</div>
+		</fieldset>
+	</details>
+
+	<div class="sticky-toolbar" role="toolbar" aria-label="Textformatierung für das zuletzt aktive Textfeld">
+		<div class="row">
+			<span>Formatierung:</span>
+			<button type="button" data-inline-action="bold"><strong>Fett</strong></button>
+			<button type="button" data-inline-action="italic"><em>Kursiv</em></button>
+			<button type="button" data-inline-action="code"><code>Code</code></button>
+			<button type="button" data-inline-action="link">Link…</button>
+			<button type="button" data-inline-action="abbr">Abkürzung…</button>
+			<button type="button" data-inline-action="lang">Fremdsprache…</button>
+			<button type="button" data-inline-action="footnote">Fußnote einfügen</button>
+			<button type="button" data-inline-action="sub">Tiefgestellt</button>
+			<button type="button" data-inline-action="sup">Hochgestellt</button>
+			<button type="button" data-inline-action="rtl">RTL-Text</button>
+		</div>
+	</div>
+
+	<main>
+		<fieldset>
+			<legend>1. Metadaten</legend>
+			<div class="stack">
+				<label>
+					Titel *
+					<input type="text" id="meta-title" autocomplete="off">
+				</label>
+
+				<div class="row">
+					<label>
+						Slug (URL-Kennung) *
+						<input type="text" id="meta-slug" autocomplete="off">
+					</label>
+					<button type="button" id="regenerate-slug-button">Aus Titel erzeugen</button>
+				</div>
+
+				<label>
+					Vorspann / Zusammenfassung (Deck, unterstützt Formatierung)
+					<textarea id="meta-deck" rows="2" data-inline="true"></textarea>
+				</label>
+
+				<div class="row">
+					<label>
+						Rubrik / Ressort (optional)
+						<input type="text" id="meta-section" list="section-suggestions" autocomplete="off">
+						<datalist id="section-suggestions">
+							<option value="Informatik &amp; Medien"></option>
+							<option value="Medienpraxis"></option>
+							<option value="Notizen"></option>
+							<option value="Analyse"></option>
+							<option value="Gestaltung"></option>
+							<option value="Wissenschaft"></option>
+						</datalist>
+					</label>
+
+					<label>
+						Schlagwörter / Tags (mit Komma getrennt)
+						<input type="text" id="meta-tags" placeholder="z. B. Informatik, Typografie, Notizen" autocomplete="off">
+					</label>
+				</div>
+
+				<div class="row">
+					<label>
+						Veröffentlicht am *
+						<input type="datetime-local" id="meta-published">
+					</label>
+					<button type="button" id="set-published-now-button">Jetzt</button>
+
+					<label>
+						Aktualisiert am (optional)
+						<input type="datetime-local" id="meta-updated">
+					</label>
+					<button type="button" id="set-updated-now-button">Jetzt</button>
+					<button type="button" id="clear-updated-button">Leeren</button>
+				</div>
+
+				<div>
+					<label class="inline-label">
+						<input type="checkbox" id="meta-draft">
+						Als Entwurf markieren (<code>draft: true</code> – erscheint nicht im Blog und nicht im RSS-Feed)
+					</label>
+				</div>
+			</div>
+		</fieldset>
+
+		<fieldset>
+			<legend>2. Inhaltsblöcke</legend>
+			<div id="blocks-container"></div>
+			<div class="row">
+				<span>Block hinzufügen:</span>
+				<button type="button" data-add-block="paragraph">+ Absatz</button>
+				<button type="button" data-add-block="heading">+ Überschrift</button>
+				<button type="button" data-add-block="figure">+ Bild / Audio / Video</button>
+				<button type="button" data-add-block="blockquote">+ Zitat</button>
+				<button type="button" data-add-block="list">+ Liste</button>
+				<button type="button" data-add-block="code">+ Codeblock</button>
+				<button type="button" data-add-block="table">+ Tabelle</button>
+				<button type="button" data-add-block="divider">+ Trennlinie</button>
+			</div>
+		</fieldset>
+
+		<fieldset>
+			<legend>3. Fußnoten &amp; Quellen (optional)</legend>
+			<div id="footnotes-container" class="stack"></div>
+			<p>
+				<button type="button" id="add-footnote-button">+ Fußnote hinzufügen</button>
+			</p>
+		</fieldset>
+
+		<fieldset>
+			<legend>4. Korrektur- &amp; Änderungshinweise (optional)</legend>
+			<div id="corrections-container" class="stack"></div>
+			<p>
+				<button type="button" id="add-correction-button">+ Korrekturhinweis hinzufügen</button>
+			</p>
+		</fieldset>
+
+		<fieldset>
+			<legend>5. Fertiger Eintrag für <code>posts.js</code></legend>
+			<div class="stack">
+				<div id="validation-output" aria-live="polite"></div>
+
+				<div class="row">
+					<label class="inline-label">
+						<input type="checkbox" id="trailing-comma-toggle" checked>
+						Mit abschließendem Komma (direkt oben unter <code>posts: [</code> einfügbar)
+					</label>
+				</div>
+
+				<div class="row">
+					<button type="button" id="copy-entry-button"><strong>Beitrag kopieren</strong></button>
+					<a href="https://github.com/MeBeBruno/BrunosBlog/edit/main/posts.js" target="_blank" rel="noopener noreferrer">Auf GitHub in <code>posts.js</code> einfügen ↗</a>
+					<span id="copy-status" class="muted" role="status" aria-live="polite"></span>
+				</div>
+
+				<textarea id="generated-output" class="output-area" rows="18" readonly aria-label="Generierter JavaScript-Eintrag für posts.js"></textarea>
+
+				<div id="full-file-export-bar" class="row" hidden>
+					<button type="button" id="copy-full-file-button">Komplette aktualisierte <code>posts.js</code> kopieren</button>
+					<button type="button" id="download-full-file-button">Komplette <code>posts.js</code> herunterladen</button>
+					<span id="full-file-mode-hint" class="muted"></span>
+				</div>
+
+				<details id="preview-details">
+					<summary>Semantische Vorschau anzeigen</summary>
+					<div id="preview-container" class="preview-box"></div>
+				</details>
+			</div>
+		</fieldset>
+	</main>
+
+	<dialog id="inline-dialog">
+		<form method="dialog" id="inline-dialog-form" class="stack">
+			<h2 id="inline-dialog-title">Einfügen</h2>
+			<label id="inline-dialog-field-1-label">
+				<span id="inline-dialog-field-1-text"></span>
+				<input type="text" id="inline-dialog-field-1" required>
+			</label>
+			<label id="inline-dialog-field-2-label">
+				<span id="inline-dialog-field-2-text"></span>
+				<input type="text" id="inline-dialog-field-2" required>
+			</label>
+			<div class="row">
+				<button type="submit" value="confirm">Einfügen</button>
+				<button type="button" id="inline-dialog-cancel">Abbrechen</button>
+			</div>
+		</form>
+	</dialog>
+
+	<script>
+		(() => {
+			'use strict';
+
+			const STORAGE_KEY = 'brunos_blog_builder_draft_v1';
+			const SAFE_URL_PROTOCOLS = new Set(['http:', 'https:', 'mailto:']);
+
+			let state = createDefaultPost();
+			let slugManuallyEdited = false;
+			let loadedBlogFile = null;
+			let editingLoadedIndex = -1;
+			let activeInlineTarget = null;
+			let activeSelectionStart = 0;
+			let activeSelectionEnd = 0;
+			let activeDialogMode = null;
+
+			function padTwoDigits(numberValue) {
+				return String(numberValue).padStart(2, '0');
+			}
+
+			function getCurrentLocalDateTimeInput() {
+				const now = new Date();
+				const year = now.getFullYear();
+				const month = padTwoDigits(now.getMonth() + 1);
+				const day = padTwoDigits(now.getDate());
+				const hours = padTwoDigits(now.getHours());
+				const minutes = padTwoDigits(now.getMinutes());
+				return `${year}-${month}-${day}T${hours}:${minutes}`;
+			}
+
+			function localInputToIsoWithOffset(localDateTimeValue) {
+				if (typeof localDateTimeValue !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(localDateTimeValue)) {
+					return '';
+				}
+				const [datePart, timePart] = localDateTimeValue.split('T');
+				const [year, month, day] = datePart.split('-').map(Number);
+				const [hours, minutes] = timePart.split(':').map(Number);
+				const date = new Date(year, month - 1, day, hours, minutes, 0);
+				if (Number.isNaN(date.getTime())) {
+					return '';
+				}
+				const offsetTotalMinutes = -date.getTimezoneOffset();
+				const sign = offsetTotalMinutes >= 0 ? '+' : '-';
+				const absOffset = Math.abs(offsetTotalMinutes);
+				const offsetHours = padTwoDigits(Math.floor(absOffset / 60));
+				const offsetMinutes = padTwoDigits(absOffset % 60);
+				return `${datePart}T${padTwoDigits(hours)}:${padTwoDigits(minutes)}:00${sign}${offsetHours}:${offsetMinutes}`;
+			}
+
+			function isoToLocalInput(isoString) {
+				if (typeof isoString !== 'string' || isoString.trim().length === 0) {
+					return '';
+				}
+				const parsed = new Date(isoString);
+				if (Number.isNaN(parsed.getTime())) {
+					return '';
+				}
+				const year = parsed.getFullYear();
+				const month = padTwoDigits(parsed.getMonth() + 1);
+				const day = padTwoDigits(parsed.getDate());
+				const hours = padTwoDigits(parsed.getHours());
+				const minutes = padTwoDigits(parsed.getMinutes());
+				return `${year}-${month}-${day}T${hours}:${minutes}`;
+			}
+
+			function slugifyTitle(text) {
+				return String(text || '')
+					.toLowerCase()
+					.replace(/ä/g, 'ae')
+					.replace(/ö/g, 'oe')
+					.replace(/ü/g, 'ue')
+					.replace(/ß/g, 'ss')
+					.normalize('NFD')
+					.replace(/[\u0300-\u036f]/g, '')
+					.replace(/[^a-z0-9]+/g, '-')
+					.replace(/^-+|-+$/g, '');
+			}
+
+			function createDefaultBlock(type) {
+				switch (type) {
+					case 'heading':
+						return { type: 'heading', level: 2, text: '' };
+					case 'figure':
+						return { type: 'figure', mediaType: 'image', src: '', alt: '', caption: '', darkAdapt: '' };
+					case 'blockquote':
+						return { type: 'blockquote', text: '', attribution: '', cite: '' };
+					case 'list':
+						return { type: 'list', ordered: false, items: [''] };
+					case 'code':
+						return { type: 'code', language: '', content: '' };
+					case 'table':
+						return {
+							type: 'table',
+							caption: '',
+							headers: ['Spalte 1', 'Spalte 2'],
+							rows: [['', '']]
+						};
+					case 'divider':
+						return { type: 'divider' };
+					case 'paragraph':
+					default:
+						return { type: 'paragraph', text: '' };
+				}
+			}
+
+			function createDefaultPost() {
+				return {
+					slug: '',
+					title: '',
+					deck: '',
+					publishedLocal: getCurrentLocalDateTimeInput(),
+					updatedLocal: '',
+					section: '',
+					tagsText: '',
+					draft: false,
+					blocks: [createDefaultBlock('paragraph')],
+					footnotes: [],
+					corrections: []
+				};
+			}
+
+			function deepClone(value) {
+				return JSON.parse(JSON.stringify(value));
+			}
+
+			function isSafeUrl(rawUrl) {
+				if (typeof rawUrl !== 'string') {
+					return false;
+				}
+				const candidate = rawUrl.trim();
+				if (candidate.length === 0) {
+					return false;
+				}
+				if (candidate.startsWith('#') || candidate.startsWith('/') || candidate.startsWith('./') || candidate.startsWith('../')) {
+					return true;
+				}
+				if (!candidate.includes(':')) {
+					return true;
+				}
+				try {
+					const parsed = new URL(candidate);
+					return SAFE_URL_PROTOCOLS.has(parsed.protocol);
+				} catch {
+					return false;
+				}
+			}
+
+			function parseTagsList(tagsText) {
+				if (typeof tagsText !== 'string') {
+					return [];
+				}
+				return [...new Set(
+					tagsText
+						.split(',')
+						.map((tag) => tag.trim())
+						.filter(Boolean)
+				)];
+			}
+
+			function buildCleanPostObject(draftState) {
+				const postObject = {
+					slug: draftState.slug.trim(),
+					title: draftState.title.trim()
+				};
+
+				if (draftState.deck.trim()) {
+					postObject.deck = draftState.deck.trim();
+				}
+
+				const publishedIso = localInputToIsoWithOffset(draftState.publishedLocal);
+				if (publishedIso) {
+					postObject.published = publishedIso;
+				}
+
+				const updatedIso = localInputToIsoWithOffset(draftState.updatedLocal);
+				if (updatedIso) {
+					postObject.updated = updatedIso;
+				}
+
+				if (draftState.section.trim()) {
+					postObject.section = draftState.section.trim();
+				}
+
+				const tags = parseTagsList(draftState.tagsText);
+				if (tags.length > 0) {
+					postObject.tags = tags;
+				}
+
+				if (draftState.draft === true) {
+					postObject.draft = true;
+				}
+
+				const corrections = draftState.corrections
+					.filter((entry) => entry.note.trim().length > 0 || entry.dateLocal.trim().length > 0)
+					.map((entry) => {
+						const cleanCorrection = {};
+						const dateIso = localInputToIsoWithOffset(entry.dateLocal);
+						if (dateIso) {
+							cleanCorrection.date = dateIso;
+						}
+						cleanCorrection.note = entry.note.trim();
+						return cleanCorrection;
+					});
+
+				if (corrections.length > 0) {
+					postObject.corrections = corrections;
+				}
+
+				postObject.blocks = draftState.blocks.map((block) => {
+					switch (block.type) {
+						case 'paragraph':
+							return { type: 'paragraph', text: block.text };
+						case 'heading':
+							return {
+								type: 'heading',
+								level: Math.min(4, Math.max(2, Number(block.level) || 2)),
+								text: block.text
+							};
+						case 'figure': {
+							const cleanFigure = { type: 'figure' };
+							if (block.mediaType === 'audio' || block.mediaType === 'video') {
+								cleanFigure.mediaType = block.mediaType;
+							}
+							cleanFigure.src = block.src.trim();
+							cleanFigure.alt = block.alt.trim();
+							if (block.caption.trim()) {
+								cleanFigure.caption = block.caption.trim();
+							}
+							if ((!block.mediaType || block.mediaType === 'image') && (block.darkAdapt === 'invert' || block.darkAdapt === 'paper')) {
+								cleanFigure.darkAdapt = block.darkAdapt;
+							}
+							return cleanFigure;
+						}
+						case 'blockquote': {
+							const cleanQuote = {
+								type: 'blockquote',
+								text: block.text
+							};
+							if (block.attribution.trim()) {
+								cleanQuote.attribution = block.attribution.trim();
+							}
+							if (block.cite.trim()) {
+								cleanQuote.cite = block.cite.trim();
+							}
+							return cleanQuote;
+						}
+						case 'list': {
+							const cleanList = { type: 'list' };
+							if (block.ordered) {
+								cleanList.ordered = true;
+							}
+							cleanList.items = block.items.map((item) => item.trim()).filter((item) => item.length > 0);
+							return cleanList;
+						}
+						case 'code': {
+							const cleanCode = { type: 'code' };
+							if (block.language.trim()) {
+								cleanCode.language = block.language.trim();
+							}
+							cleanCode.content = block.content;
+							return cleanCode;
+						}
+						case 'table': {
+							const cleanTable = { type: 'table' };
+							if (block.caption.trim()) {
+								cleanTable.caption = block.caption.trim();
+							}
+							cleanTable.headers = block.headers.slice();
+							cleanTable.rows = block.rows.map((row) => row.slice());
+							return cleanTable;
+						}
+						case 'divider':
+							return { type: 'divider' };
+						default:
+							return block;
+					}
+				});
+
+				const footnotes = draftState.footnotes
+					.filter((entry) => entry.id.trim().length > 0 || entry.text.trim().length > 0)
+					.map((entry) => {
+						const cleanFootnote = {
+							id: entry.id.trim(),
+							text: entry.text.trim()
+						};
+						if (entry.url.trim()) {
+							cleanFootnote.url = entry.url.trim();
+						}
+						return cleanFootnote;
+					});
+
+				if (footnotes.length > 0) {
+					postObject.footnotes = footnotes;
+				}
+
+				return postObject;
+			}
+
+			function convertPostObjectToDraftState(rawPost) {
+				const rawBlocks = Array.isArray(rawPost.blocks) ? rawPost.blocks : [];
+				const normalizedBlocks = rawBlocks.map((block) => {
+					if (!block || typeof block !== 'object') {
+						return createDefaultBlock('paragraph');
+					}
+					switch (block.type) {
+						case 'heading':
+							return {
+								type: 'heading',
+								level: Math.min(4, Math.max(2, Number(block.level) || 2)),
+								text: String(block.text || '')
+							};
+						case 'figure':
+							return {
+								type: 'figure',
+								mediaType: block.mediaType === 'audio' || block.mediaType === 'video' ? block.mediaType : 'image',
+								src: String(block.src || ''),
+								alt: String(block.alt || ''),
+								caption: String(block.caption || ''),
+								darkAdapt: block.darkAdapt === 'invert' || block.darkAdapt === 'paper' ? block.darkAdapt : ''
+							};
+						case 'blockquote':
+							return {
+								type: 'blockquote',
+								text: String(block.text || ''),
+								attribution: String(block.attribution || ''),
+								cite: String(block.cite || '')
+							};
+						case 'list':
+							return {
+								type: 'list',
+								ordered: Boolean(block.ordered),
+								items: Array.isArray(block.items) && block.items.length > 0
+									? block.items.map((item) => String(item))
+									: ['']
+							};
+						case 'code':
+							return {
+								type: 'code',
+								language: String(block.language || ''),
+								content: String(block.content || '')
+							};
+						case 'table': {
+							const headers = Array.isArray(block.headers) && block.headers.length > 0
+								? block.headers.map((header) => String(header))
+								: ['Spalte 1', 'Spalte 2'];
+							const columnCount = headers.length;
+							const rows = Array.isArray(block.rows) && block.rows.length > 0
+								? block.rows.map((row) => {
+									const safeRow = Array.isArray(row) ? row.map((cell) => String(cell)) : [];
+									while (safeRow.length < columnCount) {
+										safeRow.push('');
+									}
+									return safeRow.slice(0, columnCount);
+								})
+								: [new Array(columnCount).fill('')];
+							return {
+								type: 'table',
+								caption: String(block.caption || ''),
+								headers,
+								rows
+							};
+						}
+						case 'divider':
+							return { type: 'divider' };
+						case 'paragraph':
+						default:
+							return { type: 'paragraph', text: String(block.text || '') };
+					}
+				});
+
+				return {
+					slug: String(rawPost.slug || ''),
+					title: String(rawPost.title || ''),
+					deck: String(rawPost.deck || ''),
+					publishedLocal: isoToLocalInput(rawPost.published) || getCurrentLocalDateTimeInput(),
+					updatedLocal: isoToLocalInput(rawPost.updated),
+					section: String(rawPost.section || ''),
+					tagsText: Array.isArray(rawPost.tags) ? rawPost.tags.join(', ') : '',
+					draft: rawPost.draft === true,
+					blocks: normalizedBlocks.length > 0 ? normalizedBlocks : [createDefaultBlock('paragraph')],
+					footnotes: Array.isArray(rawPost.footnotes)
+						? rawPost.footnotes.map((entry) => ({
+							id: String(entry.id || ''),
+							text: String(entry.text || ''),
+							url: String(entry.url || '')
+						}))
+						: [],
+					corrections: Array.isArray(rawPost.corrections)
+						? rawPost.corrections.map((entry) => ({
+							dateLocal: isoToLocalInput(entry.date),
+							note: String(entry.note || '')
+						}))
+						: []
+				};
+			}
+
+			function serializeJsString(value) {
+				const escaped = String(value)
+					.replace(/\\/g, '\\\\')
+					.replace(/'/g, "\\'")
+					.replace(/\r/g, '\\r')
+					.replace(/\n/g, '\\n')
+					.replace(/\t/g, '\\t')
+					.replace(/\u2028/g, '\\u2028')
+					.replace(/\u2029/g, '\\u2029');
+				return `'${escaped}'`;
+			}
+
+			function formatPropertyKey(key) {
+				return /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(key) ? key : serializeJsString(key);
+			}
+
+			function isCompactPrimitiveArray(arrayValue) {
+				if (!Array.isArray(arrayValue) || arrayValue.length === 0) {
+					return true;
+				}
+				return arrayValue.every((item) => {
+					const itemType = typeof item;
+					return (itemType === 'string' && item.length <= 120 && !item.includes('\n'))
+						|| itemType === 'number'
+						|| itemType === 'boolean';
+				});
+			}
+
+			function serializeJsValue(value, indentLevel) {
+				const indent = '\t'.repeat(indentLevel);
+				const childIndent = '\t'.repeat(indentLevel + 1);
+
+				if (value === null) {
+					return 'null';
+				}
+				if (typeof value === 'string') {
+					return serializeJsString(value);
+				}
+				if (typeof value === 'number' || typeof value === 'boolean') {
+					return String(value);
+				}
+				if (Array.isArray(value)) {
+					if (value.length === 0) {
+						return '[]';
+					}
+					if (isCompactPrimitiveArray(value)) {
+						return `[${value.map((item) => serializeJsValue(item, 0)).join(', ')}]`;
+					}
+					const serializedItems = value.map((item) => `${childIndent}${serializeJsValue(item, indentLevel + 1)}`);
+					return `[\n${serializedItems.join(',\n')}\n${indent}]`;
+				}
+				if (typeof value === 'object') {
+					const entries = Object.entries(value).filter(([, entryValue]) => entryValue !== undefined);
+					if (entries.length === 0) {
+						return '{}';
+					}
+					const serializedEntries = entries.map(([key, entryValue]) => {
+						return `${childIndent}${formatPropertyKey(key)}: ${serializeJsValue(entryValue, indentLevel + 1)}`;
+					});
+					return `{\n${serializedEntries.join(',\n')}\n${indent}}`;
+				}
+				return 'undefined';
+			}
+
+			function serializePostEntry(postObject, includeTrailingComma) {
+				const body = serializeJsValue(postObject, 2);
+				const suffix = includeTrailingComma ? ',' : '';
+				return `\t\t${body}${suffix}`;
+			}
+
+			function serializeCompletePostsFile(blogData) {
+				return `window.BRUNO_BLOG_DATA = ${serializeJsValue(blogData, 0)};\n`;
+			}
+
+			function collectValidationWarnings(postObject) {
+				const warnings = [];
+				if (!postObject.title) {
+					warnings.push('Titel fehlt.');
+				}
+				if (!postObject.slug) {
+					warnings.push('Slug (URL-Kennung) fehlt.');
+				} else if (!/^[a-z0-9-]+$/.test(postObject.slug)) {
+					warnings.push('Slug enthält Sonderzeichen oder Großbuchstaben – empfohlen sind nur Kleinbuchstaben, Ziffern und Bindestriche.');
+				}
+				if (!postObject.published) {
+					warnings.push('Veröffentlichungsdatum fehlt.');
+				}
+				if (postObject.blocks.length === 0) {
+					warnings.push('Der Beitrag enthält noch keine Inhaltsblöcke.');
+				}
+
+				const referencedFootnotes = new Set();
+				const scanFootnoteRefs = (text) => {
+					if (typeof text !== 'string') {
+						return;
+					}
+					const pattern = /\[\^([a-zA-Z0-9_-]+)\]/g;
+					let match = pattern.exec(text);
+					while (match !== null) {
+						referencedFootnotes.add(match[1]);
+						match = pattern.exec(text);
+					}
+				};
+
+				scanFootnoteRefs(postObject.deck);
+
+				postObject.blocks.forEach((block, index) => {
+					const blockNumber = index + 1;
+					if (block.type === 'paragraph' && !block.text.trim()) {
+						warnings.push(`Block ${blockNumber} (Absatz) ist leer.`);
+					}
+					if (block.type === 'heading' && !block.text.trim()) {
+						warnings.push(`Block ${blockNumber} (Überschrift) ist leer.`);
+					}
+					if (block.type === 'figure') {
+						if (!block.src) {
+							warnings.push(`Block ${blockNumber} (Medium) hat keinen Dateipfad / keine URL.`);
+						} else if (!isSafeUrl(block.src)) {
+							warnings.push(`Block ${blockNumber} (Medium) enthält eine unsichere URL.`);
+						}
+						if (!block.alt) {
+							warnings.push(`Block ${blockNumber} (Medium) hat keinen Alternativtext (wichtig für Barrierefreiheit und Ausfall-Fallback).`);
+						}
+					}
+					if (block.type === 'blockquote' && block.cite && !isSafeUrl(block.cite)) {
+						warnings.push(`Block ${blockNumber} (Zitat) enthält eine ungültige Quell-URL.`);
+					}
+					if (block.type === 'list' && block.items.length === 0) {
+						warnings.push(`Block ${blockNumber} (Liste) hat keine ausgefüllten Punkte.`);
+					}
+
+					scanFootnoteRefs(block.text);
+					scanFootnoteRefs(block.caption);
+					scanFootnoteRefs(block.attribution);
+					if (Array.isArray(block.items)) {
+						block.items.forEach(scanFootnoteRefs);
+					}
+					if (Array.isArray(block.headers)) {
+						block.headers.forEach(scanFootnoteRefs);
+					}
+					if (Array.isArray(block.rows)) {
+						block.rows.forEach((row) => row.forEach(scanFootnoteRefs));
+					}
+				});
+
+				const definedFootnotes = new Set();
+				(postObject.footnotes || []).forEach((footnote, index) => {
+					if (!footnote.id) {
+						warnings.push(`Fußnote ${index + 1} hat keine Nummer/ID.`);
+					} else {
+						definedFootnotes.add(footnote.id);
+					}
+					if (!footnote.text) {
+						warnings.push(`Fußnote ${footnote.id || index + 1} hat keinen Text.`);
+					}
+					if (footnote.url && !isSafeUrl(footnote.url)) {
+						warnings.push(`Fußnote ${footnote.id || index + 1} enthält eine ungültige URL.`);
+					}
+				});
+
+				for (const refId of referencedFootnotes) {
+					if (!definedFootnotes.has(refId)) {
+						warnings.push(`Im Text wird Fußnote [^${refId}] referenziert, aber unter „Fußnoten“ nicht definiert.`);
+					}
+				}
+				for (const defId of definedFootnotes) {
+					if (!referencedFootnotes.has(defId)) {
+						warnings.push(`Fußnote „${defId}“ ist definiert, wird aber nirgendwo im Text mit [^${defId}] verlinkt.`);
+					}
+				}
+
+				return warnings;
+			}
+
+			function renderInlinePreview(text) {
+				const fragment = document.createDocumentFragment();
+				if (typeof text !== 'string' || text.length === 0) {
+					return fragment;
+				}
+				const tokenPattern = /`([^`\n]+)`|\[\^([a-zA-Z0-9_-]+)\]|\[([^\]]+)\]\(([^)\s]+)\)|\{(rtl|ltr|sub|sup):([^}]+)\}|\{(lang|abbr):([^|}]+)\|([^}]+)\}|\*\*([^*\n]+)\*\*|\*([^*\n]+)\*/g;
+				let lastIndex = 0;
+				let match = tokenPattern.exec(text);
+
+				while (match !== null) {
+					if (match.index > lastIndex) {
+						fragment.appendChild(document.createTextNode(text.slice(lastIndex, match.index)));
+					}
+					if (match[1] !== undefined) {
+						const el = document.createElement('code');
+						el.textContent = match[1];
+						fragment.appendChild(el);
+					} else if (match[2] !== undefined) {
+						const sup = document.createElement('sup');
+						const link = document.createElement('a');
+						link.href = `#preview-fn-${encodeURIComponent(match[2])}`;
+						link.textContent = `[${match[2]}]`;
+						sup.appendChild(link);
+						fragment.appendChild(sup);
+					} else if (match[3] !== undefined && match[4] !== undefined) {
+						if (isSafeUrl(match[4])) {
+							const link = document.createElement('a');
+							link.href = match[4];
+							link.target = '_blank';
+							link.rel = 'noopener noreferrer';
+							link.textContent = match[3];
+							fragment.appendChild(link);
+						} else {
+							fragment.appendChild(document.createTextNode(match[3]));
+						}
+					} else if (match[5] !== undefined && match[6] !== undefined) {
+						const directive = match[5];
+						if (directive === 'rtl' || directive === 'ltr') {
+							const bdi = document.createElement('bdi');
+							bdi.dir = directive;
+							bdi.textContent = match[6];
+							fragment.appendChild(bdi);
+						} else {
+							const el = document.createElement(directive);
+							el.textContent = match[6];
+							fragment.appendChild(el);
+						}
+					} else if (match[7] !== undefined && match[8] !== undefined && match[9] !== undefined) {
+						if (match[7] === 'lang') {
+							const span = document.createElement('span');
+							span.lang = match[8];
+							span.textContent = match[9];
+							fragment.appendChild(span);
+						} else {
+							const abbr = document.createElement('abbr');
+							abbr.title = match[9];
+							abbr.textContent = match[8];
+							fragment.appendChild(abbr);
+						}
+					} else if (match[10] !== undefined) {
+						const strong = document.createElement('strong');
+						strong.textContent = match[10];
+						fragment.appendChild(strong);
+					} else if (match[11] !== undefined) {
+						const em = document.createElement('em');
+						em.textContent = match[11];
+						fragment.appendChild(em);
+					}
+					lastIndex = tokenPattern.lastIndex;
+					match = tokenPattern.exec(text);
+				}
+
+				if (lastIndex < text.length) {
+					fragment.appendChild(document.createTextNode(text.slice(lastIndex)));
+				}
+				return fragment;
+			}
+
+			function renderSemanticPreview(postObject) {
+				const container = document.getElementById('preview-container');
+				container.replaceChildren();
+
+				const article = document.createElement('article');
+
+				if (postObject.section) {
+					const kicker = document.createElement('p');
+					kicker.className = 'muted';
+					kicker.textContent = postObject.section;
+					article.appendChild(kicker);
+				}
+
+				const heading = document.createElement('h1');
+				heading.textContent = postObject.title || '(Ohne Titel)';
+				article.appendChild(heading);
+
+				if (postObject.deck) {
+					const deck = document.createElement('p');
+					const em = document.createElement('em');
+					em.appendChild(renderInlinePreview(postObject.deck));
+					deck.appendChild(em);
+					article.appendChild(deck);
+				}
+
+				const metaLine = document.createElement('p');
+				metaLine.className = 'muted';
+				const metaParts = [];
+				if (postObject.published) {
+					metaParts.push(`Veröffentlicht: ${postObject.published}`);
+				}
+				if (postObject.updated) {
+					metaParts.push(`Aktualisiert: ${postObject.updated}`);
+				}
+				if (postObject.tags && postObject.tags.length > 0) {
+					metaParts.push(postObject.tags.map((tag) => `#${tag}`).join(' '));
+				}
+				if (postObject.draft) {
+					metaParts.push('[ENTWURF]');
+				}
+				metaLine.textContent = metaParts.join(' · ');
+				article.appendChild(metaLine);
+
+				article.appendChild(document.createElement('hr'));
+
+				for (const block of postObject.blocks) {
+					switch (block.type) {
+						case 'paragraph': {
+							const p = document.createElement('p');
+							p.appendChild(renderInlinePreview(block.text));
+							article.appendChild(p);
+							break;
+						}
+						case 'heading': {
+							const h = document.createElement(`h${block.level}`);
+							h.appendChild(renderInlinePreview(block.text));
+							article.appendChild(h);
+							break;
+						}
+						case 'figure': {
+							const figure = document.createElement('figure');
+							const box = document.createElement('div');
+							box.className = 'preview-missing-media';
+							const label = document.createElement('p');
+							label.textContent = `Medium (${block.mediaType || 'Bild'}): ${block.src || '(kein Pfad)'}`;
+							box.appendChild(label);
+							const alt = document.createElement('p');
+							alt.textContent = `Alt-Text: ${block.alt || '(fehlt)'}`;
+							box.appendChild(alt);
+							figure.appendChild(box);
+							if (block.caption) {
+								const figcaption = document.createElement('figcaption');
+								figcaption.appendChild(renderInlinePreview(block.caption));
+								figure.appendChild(figcaption);
+							}
+							article.appendChild(figure);
+							break;
+						}
+						case 'blockquote': {
+							const quote = document.createElement('blockquote');
+							const p = document.createElement('p');
+							p.appendChild(renderInlinePreview(block.text));
+							quote.appendChild(p);
+							if (block.attribution) {
+								const footer = document.createElement('footer');
+								footer.appendChild(renderInlinePreview(block.attribution));
+								quote.appendChild(footer);
+							}
+							article.appendChild(quote);
+							break;
+						}
+						case 'list': {
+							const list = document.createElement(block.ordered ? 'ol' : 'ul');
+							for (const itemText of block.items) {
+								const li = document.createElement('li');
+								li.appendChild(renderInlinePreview(itemText));
+								list.appendChild(li);
+							}
+							article.appendChild(list);
+							break;
+						}
+						case 'code': {
+							const pre = document.createElement('pre');
+							const code = document.createElement('code');
+							code.textContent = block.content;
+							pre.appendChild(code);
+							article.appendChild(pre);
+							break;
+						}
+						case 'table': {
+							const table = document.createElement('table');
+							if (block.caption) {
+								const caption = document.createElement('caption');
+								caption.appendChild(renderInlinePreview(block.caption));
+								table.appendChild(caption);
+							}
+							const thead = document.createElement('thead');
+							const headerRow = document.createElement('tr');
+							for (const headerText of block.headers) {
+								const th = document.createElement('th');
+								th.appendChild(renderInlinePreview(headerText));
+								headerRow.appendChild(th);
+							}
+							thead.appendChild(headerRow);
+							table.appendChild(thead);
+
+							const tbody = document.createElement('tbody');
+							for (const row of block.rows) {
+								const tr = document.createElement('tr');
+								row.forEach((cellText, columnIndex) => {
+									const cell = document.createElement(columnIndex === 0 ? 'th' : 'td');
+									cell.appendChild(renderInlinePreview(cellText));
+									tr.appendChild(cell);
+								});
+								tbody.appendChild(tr);
+							}
+							table.appendChild(tbody);
+							article.appendChild(table);
+							break;
+						}
+						case 'divider':
+							article.appendChild(document.createElement('hr'));
+							break;
+						default:
+							break;
+					}
+				}
+
+				if (postObject.corrections && postObject.corrections.length > 0) {
+					const h2 = document.createElement('h2');
+					h2.textContent = 'Korrektur- und Änderungshinweise';
+					article.appendChild(h2);
+					const ul = document.createElement('ul');
+					for (const entry of postObject.corrections) {
+						const li = document.createElement('li');
+						if (entry.date) {
+							li.appendChild(document.createTextNode(`${entry.date.slice(0, 10)}: `));
+						}
+						li.appendChild(renderInlinePreview(entry.note));
+						ul.appendChild(li);
+					}
+					article.appendChild(ul);
+				}
+
+				if (postObject.footnotes && postObject.footnotes.length > 0) {
+					const h2 = document.createElement('h2');
+					h2.textContent = 'Anmerkungen & Quellen';
+					article.appendChild(h2);
+					const ol = document.createElement('ol');
+					for (const entry of postObject.footnotes) {
+						const li = document.createElement('li');
+						li.id = `preview-fn-${entry.id}`;
+						li.appendChild(document.createTextNode(`[${entry.id}] `));
+						li.appendChild(renderInlinePreview(entry.text));
+						if (entry.url && isSafeUrl(entry.url)) {
+							li.appendChild(document.createTextNode(' '));
+							const link = document.createElement('a');
+							link.href = entry.url;
+							link.target = '_blank';
+							link.rel = 'noopener noreferrer';
+							link.textContent = entry.url;
+							li.appendChild(link);
+						}
+						ol.appendChild(li);
+					}
+					article.appendChild(ol);
+				}
+
+				container.appendChild(article);
+			}
+
+			function saveDraftToLocalStorage() {
+				try {
+					window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
+						state,
+						slugManuallyEdited
+					}));
+					const now = new Date();
+					const stamp = `${padTwoDigits(now.getHours())}:${padTwoDigits(now.getMinutes())}:${padTwoDigits(now.getSeconds())}`;
+					document.getElementById('autosave-status').textContent = `Lokal zwischengespeichert (${stamp})`;
+				} catch {
+					document.getElementById('autosave-status').textContent = 'Zwischenspeichern im Browser nicht verfügbar';
+				}
+			}
+
+			function loadDraftFromLocalStorage() {
+				try {
+					const raw = window.localStorage.getItem(STORAGE_KEY);
+					if (!raw) {
+						return false;
+					}
+					const parsed = JSON.parse(raw);
+					if (parsed && parsed.state && Array.isArray(parsed.state.blocks)) {
+						state = parsed.state;
+						slugManuallyEdited = Boolean(parsed.slugManuallyEdited);
+						return true;
+					}
+				} catch {
+					return false;
+				}
+				return false;
+			}
+
+			function refreshDerivedOutputs() {
+				const postObject = buildCleanPostObject(state);
+				const includeComma = document.getElementById('trailing-comma-toggle').checked;
+				const outputArea = document.getElementById('generated-output');
+				outputArea.value = serializePostEntry(postObject, includeComma);
+
+				const warnings = collectValidationWarnings(postObject);
+				const validationBox = document.getElementById('validation-output');
+				validationBox.replaceChildren();
+				if (warnings.length === 0) {
+					const okText = document.createElement('p');
+					okText.className = 'muted';
+					okText.textContent = 'Prüfung: Keine Probleme gefunden.';
+					validationBox.appendChild(okText);
+				} else {
+					const heading = document.createElement('p');
+					heading.textContent = `Hinweise (${warnings.length}):`;
+					validationBox.appendChild(heading);
+					const list = document.createElement('ul');
+					for (const warning of warnings) {
+						const li = document.createElement('li');
+						li.textContent = warning;
+						list.appendChild(li);
+					}
+					validationBox.appendChild(list);
+				}
+
+				if (document.getElementById('preview-details').open) {
+					renderSemanticPreview(postObject);
+				}
+
+				updateFullFileExportBar();
+				saveDraftToLocalStorage();
+			}
+
+			function updateFullFileExportBar() {
+				const bar = document.getElementById('full-file-export-bar');
+				const hint = document.getElementById('full-file-mode-hint');
+				if (!loadedBlogFile) {
+					bar.hidden = true;
+					return;
+				}
+				bar.hidden = false;
+				if (editingLoadedIndex >= 0) {
+					hint.textContent = `Ersetzt Beitrag #${editingLoadedIndex + 1} in der geladenen posts.js`;
+				} else {
+					hint.textContent = 'Fügt diesen Beitrag ganz oben in die geladene posts.js ein';
+				}
+			}
+
+			function syncMetaFieldsFromState() {
+				document.getElementById('meta-title').value = state.title;
+				document.getElementById('meta-slug').value = state.slug;
+				document.getElementById('meta-deck').value = state.deck;
+				document.getElementById('meta-section').value = state.section;
+				document.getElementById('meta-tags').value = state.tagsText;
+				document.getElementById('meta-published').value = state.publishedLocal;
+				document.getElementById('meta-updated').value = state.updatedLocal;
+				document.getElementById('meta-draft').checked = state.draft;
+			}
+
+			function getBlockTypeLabel(type) {
+				const labels = {
+					paragraph: 'Absatz',
+					heading: 'Überschrift',
+					figure: 'Bild / Audio / Video',
+					blockquote: 'Zitat',
+					list: 'Liste',
+					code: 'Codeblock',
+					table: 'Tabelle',
+					divider: 'Trennlinie'
+				};
+				return labels[type] || type;
+			}
+
+			function createActionButton(label, onClick, disabled) {
+				const button = document.createElement('button');
+				button.type = 'button';
+				button.textContent = label;
+				button.disabled = Boolean(disabled);
+				button.addEventListener('click', onClick);
+				return button;
+			}
+
+			function renderBlocksEditor() {
+				const container = document.getElementById('blocks-container');
+				container.replaceChildren();
+
+				if (state.blocks.length === 0) {
+					const emptyNotice = document.createElement('p');
+					emptyNotice.className = 'muted';
+					emptyNotice.textContent = 'Noch keine Blöcke vorhanden. Wähle unten einen Blocktyp aus.';
+					container.appendChild(emptyNotice);
+					return;
+				}
+
+				state.blocks.forEach((block, index) => {
+					const fieldset = document.createElement('fieldset');
+					fieldset.className = 'block-card';
+
+					const legend = document.createElement('legend');
+					legend.textContent = `Block ${index + 1} – ${getBlockTypeLabel(block.type)}`;
+					fieldset.appendChild(legend);
+
+					const headerBar = document.createElement('div');
+					headerBar.className = 'block-header';
+
+					const controls = document.createElement('div');
+					controls.className = 'row';
+					controls.appendChild(createActionButton('↑ Hoch', () => {
+						const temp = state.blocks[index - 1];
+						state.blocks[index - 1] = state.blocks[index];
+						state.blocks[index] = temp;
+						renderBlocksEditor();
+						refreshDerivedOutputs();
+					}, index === 0));
+
+					controls.appendChild(createActionButton('↓ Runter', () => {
+						const temp = state.blocks[index + 1];
+						state.blocks[index + 1] = state.blocks[index];
+						state.blocks[index] = temp;
+						renderBlocksEditor();
+						refreshDerivedOutputs();
+					}, index === state.blocks.length - 1));
+
+					controls.appendChild(createActionButton('Duplizieren', () => {
+						state.blocks.splice(index + 1, 0, deepClone(block));
+						renderBlocksEditor();
+						refreshDerivedOutputs();
+					}, false));
+
+					controls.appendChild(createActionButton('Entfernen', () => {
+						state.blocks.splice(index, 1);
+						renderBlocksEditor();
+						refreshDerivedOutputs();
+					}, false));
+
+					headerBar.appendChild(controls);
+					fieldset.appendChild(headerBar);
+
+					const body = document.createElement('div');
+					body.className = 'stack';
+
+					if (block.type === 'paragraph') {
+						const label = document.createElement('label');
+						label.textContent = 'Absatztext (unterstützt Formatierungs-Leiste)';
+						const textarea = document.createElement('textarea');
+						textarea.rows = 4;
+						textarea.dataset.inline = 'true';
+						textarea.value = block.text;
+						textarea.addEventListener('input', () => {
+							block.text = textarea.value;
+							refreshDerivedOutputs();
+						});
+						label.appendChild(textarea);
+						body.appendChild(label);
+					} else if (block.type === 'heading') {
+						const row = document.createElement('div');
+						row.className = 'row';
+
+						const levelLabel = document.createElement('label');
+						levelLabel.textContent = 'Ebene';
+						const select = document.createElement('select');
+						[2, 3, 4].forEach((level) => {
+							const option = document.createElement('option');
+							option.value = String(level);
+							option.textContent = `Überschrift H${level}`;
+							select.appendChild(option);
+						});
+						select.value = String(block.level || 2);
+						select.addEventListener('change', () => {
+							block.level = Number(select.value);
+							refreshDerivedOutputs();
+						});
+						levelLabel.appendChild(select);
+						row.appendChild(levelLabel);
+
+						const textLabel = document.createElement('label');
+						textLabel.textContent = 'Überschriftentext';
+						const input = document.createElement('input');
+						input.type = 'text';
+						input.dataset.inline = 'true';
+						input.value = block.text;
+						input.addEventListener('input', () => {
+							block.text = input.value;
+							refreshDerivedOutputs();
+						});
+						textLabel.appendChild(input);
+						row.appendChild(textLabel);
+
+						body.appendChild(row);
+					} else if (block.type === 'figure') {
+						const topRow = document.createElement('div');
+						topRow.className = 'row';
+
+						const typeLabel = document.createElement('label');
+						typeLabel.textContent = 'Medientyp';
+						const typeSelect = document.createElement('select');
+						[
+							['image', 'Bild / Grafik (SVG, AVIF, WebP, PNG, JPG, TIFF …)'],
+							['audio', 'Audio'],
+							['video', 'Video']
+						].forEach(([val, text]) => {
+							const option = document.createElement('option');
+							option.value = val;
+							option.textContent = text;
+							typeSelect.appendChild(option);
+						});
+						typeSelect.value = block.mediaType || 'image';
+						typeSelect.addEventListener('change', () => {
+							block.mediaType = typeSelect.value;
+							renderBlocksEditor();
+							refreshDerivedOutputs();
+						});
+						typeLabel.appendChild(typeSelect);
+						topRow.appendChild(typeLabel);
+
+						if (!block.mediaType || block.mediaType === 'image') {
+							const darkLabel = document.createElement('label');
+							darkLabel.textContent = 'Dunkelmodus-Verhalten (optional)';
+							const darkSelect = document.createElement('select');
+							[
+								['', 'Unverändert (Standard für Fotos)'],
+								['invert', 'Farben invertieren (ideal für schwarze Diagramme/SVGs)'],
+								['paper', 'Heller Papier-Hintergrund (für transparente Grafiken)']
+							].forEach(([val, text]) => {
+								const option = document.createElement('option');
+								option.value = val;
+								option.textContent = text;
+								darkSelect.appendChild(option);
+							});
+							darkSelect.value = block.darkAdapt || '';
+							darkSelect.addEventListener('change', () => {
+								block.darkAdapt = darkSelect.value;
+								refreshDerivedOutputs();
+							});
+							darkLabel.appendChild(darkSelect);
+							topRow.appendChild(darkLabel);
+						}
+
+						body.appendChild(topRow);
+
+						const srcLabel = document.createElement('label');
+						srcLabel.textContent = 'Dateipfad oder URL * (z. B. medien/diagramm.svg)';
+						const srcInput = document.createElement('input');
+						srcInput.type = 'text';
+						srcInput.value = block.src;
+						srcInput.addEventListener('input', () => {
+							block.src = srcInput.value;
+							refreshDerivedOutputs();
+						});
+						srcLabel.appendChild(srcInput);
+						body.appendChild(srcLabel);
+
+						const altLabel = document.createElement('label');
+						altLabel.textContent = 'Alternativtext / Bildbeschreibung * (wird auch bei fehlender Datei angezeigt)';
+						const altTextarea = document.createElement('textarea');
+						altTextarea.rows = 2;
+						altTextarea.value = block.alt;
+						altTextarea.addEventListener('input', () => {
+							block.alt = altTextarea.value;
+							refreshDerivedOutputs();
+						});
+						altLabel.appendChild(altTextarea);
+						body.appendChild(altLabel);
+
+						const captionLabel = document.createElement('label');
+						captionLabel.textContent = 'Bildunterschrift / Legende (optional, unterstützt Formatierung)';
+						const captionInput = document.createElement('input');
+						captionInput.type = 'text';
+						captionInput.dataset.inline = 'true';
+						captionInput.value = block.caption;
+						captionInput.addEventListener('input', () => {
+							block.caption = captionInput.value;
+							refreshDerivedOutputs();
+						});
+						captionLabel.appendChild(captionInput);
+						body.appendChild(captionLabel);
+					} else if (block.type === 'blockquote') {
+						const quoteLabel = document.createElement('label');
+						quoteLabel.textContent = 'Zitattext (unterstützt Formatierung)';
+						const quoteTextarea = document.createElement('textarea');
+						quoteTextarea.rows = 3;
+						quoteTextarea.dataset.inline = 'true';
+						quoteTextarea.value = block.text;
+						quoteTextarea.addEventListener('input', () => {
+							block.text = quoteTextarea.value;
+							refreshDerivedOutputs();
+						});
+						quoteLabel.appendChild(quoteTextarea);
+						body.appendChild(quoteLabel);
+
+						const row = document.createElement('div');
+						row.className = 'row';
+
+						const attrLabel = document.createElement('label');
+						attrLabel.textContent = 'Urheber / Quellenangabe (optional)';
+						const attrInput = document.createElement('input');
+						attrInput.type = 'text';
+						attrInput.dataset.inline = 'true';
+						attrInput.value = block.attribution;
+						attrInput.addEventListener('input', () => {
+							block.attribution = attrInput.value;
+							refreshDerivedOutputs();
+						});
+						attrLabel.appendChild(attrInput);
+						row.appendChild(attrLabel);
+
+						const citeLabel = document.createElement('label');
+						citeLabel.textContent = 'Quell-URL (optional, für cite-Attribut)';
+						const citeInput = document.createElement('input');
+						citeInput.type = 'url';
+						citeInput.value = block.cite;
+						citeInput.addEventListener('input', () => {
+							block.cite = citeInput.value;
+							refreshDerivedOutputs();
+						});
+						citeLabel.appendChild(citeInput);
+						row.appendChild(citeLabel);
+
+						body.appendChild(row);
+					} else if (block.type === 'list') {
+						const orderedLabel = document.createElement('label');
+						orderedLabel.className = 'inline-label';
+						const orderedCheckbox = document.createElement('input');
+						orderedCheckbox.type = 'checkbox';
+						orderedCheckbox.checked = Boolean(block.ordered);
+						orderedCheckbox.addEventListener('change', () => {
+							block.ordered = orderedCheckbox.checked;
+							refreshDerivedOutputs();
+						});
+						orderedLabel.appendChild(orderedCheckbox);
+						orderedLabel.appendChild(document.createTextNode('Nummerierte Liste (1., 2., 3.)'));
+						body.appendChild(orderedLabel);
+
+						block.items.forEach((itemText, itemIndex) => {
+							const itemRow = document.createElement('div');
+							itemRow.className = 'row';
+
+							const itemLabel = document.createElement('label');
+							itemLabel.textContent = `Punkt ${itemIndex + 1}`;
+							const itemInput = document.createElement('input');
+							itemInput.type = 'text';
+							itemInput.dataset.inline = 'true';
+							itemInput.value = itemText;
+							itemInput.addEventListener('input', () => {
+								block.items[itemIndex] = itemInput.value;
+								refreshDerivedOutputs();
+							});
+							itemLabel.appendChild(itemInput);
+							itemRow.appendChild(itemLabel);
+
+							itemRow.appendChild(createActionButton('↑', () => {
+								const tmp = block.items[itemIndex - 1];
+								block.items[itemIndex - 1] = block.items[itemIndex];
+								block.items[itemIndex] = tmp;
+								renderBlocksEditor();
+								refreshDerivedOutputs();
+							}, itemIndex === 0));
+
+							itemRow.appendChild(createActionButton('↓', () => {
+								const tmp = block.items[itemIndex + 1];
+								block.items[itemIndex + 1] = block.items[itemIndex];
+								block.items[itemIndex] = tmp;
+								renderBlocksEditor();
+								refreshDerivedOutputs();
+							}, itemIndex === block.items.length - 1));
+
+							itemRow.appendChild(createActionButton('×', () => {
+								block.items.splice(itemIndex, 1);
+								if (block.items.length === 0) {
+									block.items.push('');
+								}
+								renderBlocksEditor();
+								refreshDerivedOutputs();
+							}, false));
+
+							body.appendChild(itemRow);
+						});
+
+						const addRow = document.createElement('div');
+						addRow.appendChild(createActionButton('+ Listenpunkt hinzufügen', () => {
+							block.items.push('');
+							renderBlocksEditor();
+							refreshDerivedOutputs();
+						}, false));
+						body.appendChild(addRow);
+					} else if (block.type === 'code') {
+						const langLabel = document.createElement('label');
+						langLabel.textContent = 'Sprache / Format (optional, z. B. html, js, bash)';
+						const langInput = document.createElement('input');
+						langInput.type = 'text';
+						langInput.value = block.language;
+						langInput.addEventListener('input', () => {
+							block.language = langInput.value;
+							refreshDerivedOutputs();
+						});
+						langLabel.appendChild(langInput);
+						body.appendChild(langLabel);
+
+						const codeLabel = document.createElement('label');
+						codeLabel.textContent = 'Quelltext (wird sicher als reiner Text dargestellt)';
+						const codeTextarea = document.createElement('textarea');
+						codeTextarea.rows = 6;
+						codeTextarea.className = 'code-input';
+						codeTextarea.value = block.content;
+						codeTextarea.addEventListener('input', () => {
+							block.content = codeTextarea.value;
+							refreshDerivedOutputs();
+						});
+						codeLabel.appendChild(codeTextarea);
+						body.appendChild(codeLabel);
+					} else if (block.type === 'table') {
+						const captionLabel = document.createElement('label');
+						captionLabel.textContent = 'Tabellenbeschriftung (optional, unterstützt Formatierung)';
+						const captionInput = document.createElement('input');
+						captionInput.type = 'text';
+						captionInput.dataset.inline = 'true';
+						captionInput.value = block.caption;
+						captionInput.addEventListener('input', () => {
+							block.caption = captionInput.value;
+							refreshDerivedOutputs();
+						});
+						captionLabel.appendChild(captionInput);
+						body.appendChild(captionLabel);
+
+						const tableWrap = document.createElement('div');
+						tableWrap.className = 'table-editor-wrap';
+						const table = document.createElement('table');
+						table.className = 'table-editor';
+
+						const thead = document.createElement('thead');
+						const headRow = document.createElement('tr');
+						block.headers.forEach((headerText, colIndex) => {
+							const th = document.createElement('th');
+							const input = document.createElement('input');
+							input.type = 'text';
+							input.dataset.inline = 'true';
+							input.setAttribute('aria-label', `Spaltenüberschrift ${colIndex + 1}`);
+							input.value = headerText;
+							input.addEventListener('input', () => {
+								block.headers[colIndex] = input.value;
+								refreshDerivedOutputs();
+							});
+							th.appendChild(input);
+							headRow.appendChild(th);
+						});
+						thead.appendChild(headRow);
+						table.appendChild(thead);
+
+						const tbody = document.createElement('tbody');
+						block.rows.forEach((row, rowIndex) => {
+							const tr = document.createElement('tr');
+							row.forEach((cellText, colIndex) => {
+								const td = document.createElement('td');
+								const input = document.createElement('input');
+								input.type = 'text';
+								input.dataset.inline = 'true';
+								input.setAttribute('aria-label', `Zeile ${rowIndex + 1}, Spalte ${colIndex + 1}`);
+								input.value = cellText;
+								input.addEventListener('input', () => {
+									block.rows[rowIndex][colIndex] = input.value;
+									refreshDerivedOutputs();
+								});
+								td.appendChild(input);
+								tr.appendChild(td);
+							});
+							tbody.appendChild(tr);
+						});
+						table.appendChild(tbody);
+						tableWrap.appendChild(table);
+						body.appendChild(tableWrap);
+
+						const tableControls = document.createElement('div');
+						tableControls.className = 'row';
+						tableControls.appendChild(createActionButton('+ Zeile', () => {
+							block.rows.push(new Array(block.headers.length).fill(''));
+							renderBlocksEditor();
+							refreshDerivedOutputs();
+						}, false));
+						tableControls.appendChild(createActionButton('− Letzte Zeile', () => {
+							if (block.rows.length > 1) {
+								block.rows.pop();
+								renderBlocksEditor();
+								refreshDerivedOutputs();
+							}
+						}, block.rows.length <= 1));
+						tableControls.appendChild(createActionButton('+ Spalte', () => {
+							block.headers.push(`Spalte ${block.headers.length + 1}`);
+							block.rows.forEach((row) => row.push(''));
+							renderBlocksEditor();
+							refreshDerivedOutputs();
+						}, false));
+						tableControls.appendChild(createActionButton('− Letzte Spalte', () => {
+							if (block.headers.length > 1) {
+								block.headers.pop();
+								block.rows.forEach((row) => row.pop());
+								renderBlocksEditor();
+								refreshDerivedOutputs();
+							}
+						}, block.headers.length <= 1));
+						body.appendChild(tableControls);
+					} else if (block.type === 'divider') {
+						const info = document.createElement('p');
+						info.className = 'muted';
+						info.textContent = 'Erzeugt eine semantische horizontale Trennlinie zwischen zwei Abschnitten.';
+						body.appendChild(info);
+					}
+
+					fieldset.appendChild(body);
+					container.appendChild(fieldset);
+				});
+			}
+
+			function renderFootnotesEditor() {
+				const container = document.getElementById('footnotes-container');
+				container.replaceChildren();
+
+				if (state.footnotes.length === 0) {
+					const empty = document.createElement('p');
+					empty.className = 'muted';
+					empty.textContent = 'Keine Fußnoten angelegt.';
+					container.appendChild(empty);
+					return;
+				}
+
+				state.footnotes.forEach((footnote, index) => {
+					const fieldset = document.createElement('fieldset');
+					const legend = document.createElement('legend');
+					legend.textContent = `Fußnote ${footnote.id || index + 1}`;
+					fieldset.appendChild(legend);
+
+					const stack = document.createElement('div');
+					stack.className = 'stack';
+
+					const topRow = document.createElement('div');
+					topRow.className = 'row';
+
+					const idLabel = document.createElement('label');
+					idLabel.textContent = 'Nummer / ID';
+					const idInput = document.createElement('input');
+					idInput.type = 'text';
+					idInput.value = footnote.id;
+					idInput.addEventListener('input', () => {
+						footnote.id = idInput.value;
+						legend.textContent = `Fußnote ${footnote.id || index + 1}`;
+						refreshDerivedOutputs();
+					});
+					idLabel.appendChild(idInput);
+					topRow.appendChild(idLabel);
+
+					const urlLabel = document.createElement('label');
+					urlLabel.textContent = 'Quell-URL (optional)';
+					const urlInput = document.createElement('input');
+					urlInput.type = 'url';
+					urlInput.value = footnote.url;
+					urlInput.addEventListener('input', () => {
+						footnote.url = urlInput.value;
+						refreshDerivedOutputs();
+					});
+					urlLabel.appendChild(urlInput);
+					topRow.appendChild(urlLabel);
+
+					stack.appendChild(topRow);
+
+					const textLabel = document.createElement('label');
+					textLabel.textContent = 'Anmerkungstext (unterstützt Formatierung)';
+					const textInput = document.createElement('textarea');
+					textInput.rows = 2;
+					textInput.dataset.inline = 'true';
+					textInput.value = footnote.text;
+					textInput.addEventListener('input', () => {
+						footnote.text = textInput.value;
+						refreshDerivedOutputs();
+					});
+					textLabel.appendChild(textInput);
+					stack.appendChild(textLabel);
+
+					const actions = document.createElement('div');
+					actions.className = 'row';
+					actions.appendChild(createActionButton(`Verweis [^${footnote.id || index + 1}] an Cursor einfügen`, () => {
+						insertTextIntoActiveField(`[^${footnote.id.trim() || String(index + 1)}]`, '', '');
+					}, false));
+					actions.appendChild(createActionButton('Entfernen', () => {
+						state.footnotes.splice(index, 1);
+						renderFootnotesEditor();
+						refreshDerivedOutputs();
+					}, false));
+					stack.appendChild(actions);
+
+					fieldset.appendChild(stack);
+					container.appendChild(fieldset);
+				});
+			}
+
+			function renderCorrectionsEditor() {
+				const container = document.getElementById('corrections-container');
+				container.replaceChildren();
+
+				if (state.corrections.length === 0) {
+					const empty = document.createElement('p');
+					empty.className = 'muted';
+					empty.textContent = 'Keine Korrektur- oder Änderungshinweise eingetragen.';
+					container.appendChild(empty);
+					return;
+				}
+
+				state.corrections.forEach((correction, index) => {
+					const fieldset = document.createElement('fieldset');
+					const legend = document.createElement('legend');
+					legend.textContent = `Hinweis ${index + 1}`;
+					fieldset.appendChild(legend);
+
+					const stack = document.createElement('div');
+					stack.className = 'stack';
+
+					const dateRow = document.createElement('div');
+					dateRow.className = 'row';
+
+					const dateLabel = document.createElement('label');
+					dateLabel.textContent = 'Zeitpunkt';
+					const dateInput = document.createElement('input');
+					dateInput.type = 'datetime-local';
+					dateInput.value = correction.dateLocal;
+					dateInput.addEventListener('input', () => {
+						correction.dateLocal = dateInput.value;
+						refreshDerivedOutputs();
+					});
+					dateLabel.appendChild(dateInput);
+					dateRow.appendChild(dateLabel);
+
+					dateRow.appendChild(createActionButton('Jetzt', () => {
+						correction.dateLocal = getCurrentLocalDateTimeInput();
+						dateInput.value = correction.dateLocal;
+						refreshDerivedOutputs();
+					}, false));
+
+					dateRow.appendChild(createActionButton('Entfernen', () => {
+						state.corrections.splice(index, 1);
+						renderCorrectionsEditor();
+						refreshDerivedOutputs();
+					}, false));
+
+					stack.appendChild(dateRow);
+
+					const noteLabel = document.createElement('label');
+					noteLabel.textContent = 'Beschreibung der Korrektur / Ergänzung';
+					const noteInput = document.createElement('textarea');
+					noteInput.rows = 2;
+					noteInput.dataset.inline = 'true';
+					noteInput.value = correction.note;
+					noteInput.addEventListener('input', () => {
+						correction.note = noteInput.value;
+						refreshDerivedOutputs();
+					});
+					noteLabel.appendChild(noteInput);
+					stack.appendChild(noteLabel);
+
+					fieldset.appendChild(stack);
+					container.appendChild(fieldset);
+				});
+			}
+
+			function trackInlineFocus(event) {
+				const target = event.target;
+				if (target && target.dataset && target.dataset.inline === 'true') {
+					activeInlineTarget = target;
+					activeSelectionStart = target.selectionStart ?? target.value.length;
+					activeSelectionEnd = target.selectionEnd ?? target.value.length;
+				}
+			}
+
+			function insertTextIntoActiveField(prefix, defaultSelectedText, suffix) {
+				if (!activeInlineTarget || !document.body.contains(activeInlineTarget)) {
+					const fallbackField = document.querySelector('#blocks-container [data-inline="true"]') || document.getElementById('meta-deck');
+					if (!fallbackField) {
+						return;
+					}
+					activeInlineTarget = fallbackField;
+					activeSelectionStart = fallbackField.value.length;
+					activeSelectionEnd = fallbackField.value.length;
+				}
+
+				const field = activeInlineTarget;
+				const currentValue = field.value;
+				const start = Math.min(activeSelectionStart, currentValue.length);
+				const end = Math.min(activeSelectionEnd, currentValue.length);
+				const selectedText = currentValue.slice(start, end) || defaultSelectedText;
+				const replacement = `${prefix}${selectedText}${suffix}`;
+
+				field.value = currentValue.slice(0, start) + replacement + currentValue.slice(end);
+				field.focus();
+
+				const newSelectionStart = start + prefix.length;
+				const newSelectionEnd = newSelectionStart + selectedText.length;
+				field.setSelectionRange(newSelectionStart, newSelectionEnd);
+				activeSelectionStart = newSelectionStart;
+				activeSelectionEnd = newSelectionEnd;
+
+				field.dispatchEvent(new Event('input', { bubbles: true }));
+			}
+
+			function getNextFootnoteId() {
+				let maxId = 0;
+				for (const footnote of state.footnotes) {
+					const numeric = Number(footnote.id);
+					if (Number.isInteger(numeric) && numeric > maxId) {
+						maxId = numeric;
+					}
+				}
+				return String(maxId + 1);
+			}
+
+			function openInlineDialog(mode) {
+				activeDialogMode = mode;
+				const dialog = document.getElementById('inline-dialog');
+				const title = document.getElementById('inline-dialog-title');
+				const label1 = document.getElementById('inline-dialog-field-1-text');
+				const label2 = document.getElementById('inline-dialog-field-2-text');
+				const input1 = document.getElementById('inline-dialog-field-1');
+				const input2 = document.getElementById('inline-dialog-field-2');
+
+				const selected = (activeInlineTarget && document.body.contains(activeInlineTarget))
+					? activeInlineTarget.value.slice(activeSelectionStart, activeSelectionEnd)
+					: '';
+
+				if (mode === 'link') {
+					title.textContent = 'Link einfügen';
+					label1.textContent = 'Sichtbarer Linktext';
+					label2.textContent = 'Ziel-URL (z. B. https://…)';
+					input1.value = selected;
+					input2.value = 'https://';
+				} else if (mode === 'abbr') {
+					title.textContent = 'Abkürzung mit Erklärung einfügen';
+					label1.textContent = 'Abkürzung (z. B. HTML)';
+					label2.textContent = 'Ausgeschriebene Bedeutung (z. B. Hypertext Markup Language)';
+					input1.value = selected;
+					input2.value = '';
+				} else if (mode === 'lang') {
+					title.textContent = 'Fremdsprachigen Ausdruck auszeichnen';
+					label1.textContent = 'Sprachcode (z. B. en, fr, la)';
+					label2.textContent = 'Ausdruck';
+					input1.value = 'en';
+					input2.value = selected;
+				}
+
+				dialog.showModal();
+				if (input1.value.trim().length > 0 && input2.value.trim().length === 0) {
+					input2.focus();
+				} else {
+					input1.focus();
+				}
+			}
+
+			async function copyTextToClipboard(text, statusElement, fallbackTextarea) {
+				try {
+					if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+						await navigator.clipboard.writeText(text);
+						statusElement.textContent = 'In die Zwischenablage kopiert.';
+						return;
+					}
+				} catch {
+				}
+
+				if (fallbackTextarea) {
+					fallbackTextarea.focus();
+					fallbackTextarea.select();
+					document.execCommand('copy');
+					statusElement.textContent = 'In die Zwischenablage kopiert.';
+					return;
+				}
+
+				const tempArea = document.createElement('textarea');
+				tempArea.value = text;
+				document.body.appendChild(tempArea);
+				tempArea.select();
+				document.execCommand('copy');
+				tempArea.remove();
+				statusElement.textContent = 'In die Zwischenablage kopiert.';
+			}
+
+			function buildUpdatedFullBlogData() {
+				const updatedData = deepClone(loadedBlogFile);
+				if (!Array.isArray(updatedData.posts)) {
+					updatedData.posts = [];
+				}
+				const currentPost = buildCleanPostObject(state);
+				if (editingLoadedIndex >= 0 && editingLoadedIndex < updatedData.posts.length) {
+					updatedData.posts[editingLoadedIndex] = currentPost;
+				} else {
+					updatedData.posts.unshift(currentPost);
+				}
+				return updatedData;
+			}
+
+			function renderLoadedPostsSelector() {
+				const controls = document.getElementById('loaded-posts-controls');
+				const select = document.getElementById('loaded-posts-select');
+				if (!loadedBlogFile || !Array.isArray(loadedBlogFile.posts)) {
+					controls.hidden = true;
+					return;
+				}
+				select.replaceChildren();
+				loadedBlogFile.posts.forEach((post, index) => {
+					const option = document.createElement('option');
+					option.value = String(index);
+					const datePrefix = typeof post.published === 'string' ? post.published.slice(0, 10) : 'ohne Datum';
+					option.textContent = `${index + 1}. [${datePrefix}] ${post.title || post.slug || 'Ohne Titel'}`;
+					select.appendChild(option);
+				});
+				controls.hidden = false;
+			}
+
+			function renderAllEditors() {
+				syncMetaFieldsFromState();
+				renderBlocksEditor();
+				renderFootnotesEditor();
+				renderCorrectionsEditor();
+				refreshDerivedOutputs();
+			}
+
+			function bindEvents() {
+				document.addEventListener('focusin', trackInlineFocus);
+				document.addEventListener('keyup', trackInlineFocus);
+				document.addEventListener('mouseup', trackInlineFocus);
+				document.addEventListener('select', trackInlineFocus);
+
+				const titleInput = document.getElementById('meta-title');
+				const slugInput = document.getElementById('meta-slug');
+				const deckInput = document.getElementById('meta-deck');
+				const sectionInput = document.getElementById('meta-section');
+				const tagsInput = document.getElementById('meta-tags');
+				const publishedInput = document.getElementById('meta-published');
+				const updatedInput = document.getElementById('meta-updated');
+				const draftCheckbox = document.getElementById('meta-draft');
+
+				titleInput.addEventListener('input', () => {
+					state.title = titleInput.value;
+					if (!slugManuallyEdited) {
+						state.slug = slugifyTitle(state.title);
+						slugInput.value = state.slug;
+					}
+					refreshDerivedOutputs();
+				});
+
+				slugInput.addEventListener('input', () => {
+					slugManuallyEdited = true;
+					state.slug = slugInput.value;
+					refreshDerivedOutputs();
+				});
+
+				document.getElementById('regenerate-slug-button').addEventListener('click', () => {
+					slugManuallyEdited = false;
+					state.slug = slugifyTitle(state.title);
+					slugInput.value = state.slug;
+					refreshDerivedOutputs();
+				});
+
+				deckInput.addEventListener('input', () => {
+					state.deck = deckInput.value;
+					refreshDerivedOutputs();
+				});
+
+				sectionInput.addEventListener('input', () => {
+					state.section = sectionInput.value;
+					refreshDerivedOutputs();
+				});
+
+				tagsInput.addEventListener('input', () => {
+					state.tagsText = tagsInput.value;
+					refreshDerivedOutputs();
+				});
+
+				publishedInput.addEventListener('input', () => {
+					state.publishedLocal = publishedInput.value;
+					refreshDerivedOutputs();
+				});
+
+				document.getElementById('set-published-now-button').addEventListener('click', () => {
+					state.publishedLocal = getCurrentLocalDateTimeInput();
+					publishedInput.value = state.publishedLocal;
+					refreshDerivedOutputs();
+				});
+
+				updatedInput.addEventListener('input', () => {
+					state.updatedLocal = updatedInput.value;
+					refreshDerivedOutputs();
+				});
+
+				document.getElementById('set-updated-now-button').addEventListener('click', () => {
+					state.updatedLocal = getCurrentLocalDateTimeInput();
+					updatedInput.value = state.updatedLocal;
+					refreshDerivedOutputs();
+				});
+
+				document.getElementById('clear-updated-button').addEventListener('click', () => {
+					state.updatedLocal = '';
+					updatedInput.value = '';
+					refreshDerivedOutputs();
+				});
+
+				draftCheckbox.addEventListener('change', () => {
+					state.draft = draftCheckbox.checked;
+					refreshDerivedOutputs();
+				});
+
+				document.querySelectorAll('[data-add-block]').forEach((button) => {
+					button.addEventListener('click', () => {
+						state.blocks.push(createDefaultBlock(button.dataset.addBlock));
+						renderBlocksEditor();
+						refreshDerivedOutputs();
+					});
+				});
+
+				document.getElementById('add-footnote-button').addEventListener('click', () => {
+					state.footnotes.push({ id: getNextFootnoteId(), text: '', url: '' });
+					renderFootnotesEditor();
+					refreshDerivedOutputs();
+				});
+
+				document.getElementById('add-correction-button').addEventListener('click', () => {
+					state.corrections.push({ dateLocal: getCurrentLocalDateTimeInput(), note: '' });
+					renderCorrectionsEditor();
+					refreshDerivedOutputs();
+				});
+
+				document.querySelectorAll('[data-inline-action]').forEach((button) => {
+					button.addEventListener('click', () => {
+						const action = button.dataset.inlineAction;
+						switch (action) {
+							case 'bold':
+								insertTextIntoActiveField('**', 'fetter Text', '**');
+								break;
+							case 'italic':
+								insertTextIntoActiveField('*', 'kursiver Text', '*');
+								break;
+							case 'code':
+								insertTextIntoActiveField('`', 'Code', '`');
+								break;
+							case 'sub':
+								insertTextIntoActiveField('{sub:', '2', '}');
+								break;
+							case 'sup':
+								insertTextIntoActiveField('{sup:', '2', '}');
+								break;
+							case 'rtl':
+								insertTextIntoActiveField('{rtl:', 'Text', '}');
+								break;
+							case 'footnote': {
+								const nextId = getNextFootnoteId();
+								insertTextIntoActiveField(`[^${nextId}]`, '', '');
+								state.footnotes.push({ id: nextId, text: '', url: '' });
+								renderFootnotesEditor();
+								refreshDerivedOutputs();
+								break;
+							}
+							case 'link':
+							case 'abbr':
+							case 'lang':
+								openInlineDialog(action);
+								break;
+							default:
+								break;
+						}
+					});
+				});
+
+				const dialog = document.getElementById('inline-dialog');
+				document.getElementById('inline-dialog-cancel').addEventListener('click', () => {
+					dialog.close('cancel');
+				});
+
+				document.getElementById('inline-dialog-form').addEventListener('submit', () => {
+					const val1 = document.getElementById('inline-dialog-field-1').value.trim();
+					const val2 = document.getElementById('inline-dialog-field-2').value.trim();
+					if (!val1 || !val2) {
+						return;
+					}
+					if (activeDialogMode === 'link') {
+						insertTextIntoActiveField(`[${val1}](${val2})`, '', '');
+					} else if (activeDialogMode === 'abbr') {
+						insertTextIntoActiveField(`{abbr:${val1}|${val2}}`, '', '');
+					} else if (activeDialogMode === 'lang') {
+						insertTextIntoActiveField(`{lang:${val1}|${val2}}`, '', '');
+					}
+				});
+
+				document.getElementById('trailing-comma-toggle').addEventListener('change', refreshDerivedOutputs);
+
+				document.getElementById('preview-details').addEventListener('toggle', () => {
+					if (document.getElementById('preview-details').open) {
+						renderSemanticPreview(buildCleanPostObject(state));
+					}
+				});
+
+				document.getElementById('copy-entry-button').addEventListener('click', () => {
+					const outputArea = document.getElementById('generated-output');
+					copyTextToClipboard(outputArea.value, document.getElementById('copy-status'), outputArea);
+				});
+
+				document.getElementById('copy-full-file-button').addEventListener('click', () => {
+					if (!loadedBlogFile) {
+						return;
+					}
+					const fullCode = serializeCompletePostsFile(buildUpdatedFullBlogData());
+					copyTextToClipboard(fullCode, document.getElementById('copy-status'), null);
+				});
+
+				document.getElementById('download-full-file-button').addEventListener('click', () => {
+					if (!loadedBlogFile) {
+						return;
+					}
+					const fullCode = serializeCompletePostsFile(buildUpdatedFullBlogData());
+					const blob = new Blob([fullCode], { type: 'text/javascript;charset=utf-8' });
+					const objectUrl = URL.createObjectURL(blob);
+					const link = document.createElement('a');
+					link.href = objectUrl;
+					link.download = 'posts.js';
+					link.click();
+					URL.revokeObjectURL(objectUrl);
+				});
+
+				document.getElementById('reset-post-button').addEventListener('click', () => {
+					if (!window.confirm('Aktuellen Entwurf verwerfen und einen neuen leeren Beitrag beginnen?')) {
+						return;
+					}
+					state = createDefaultPost();
+					slugManuallyEdited = false;
+					editingLoadedIndex = -1;
+					renderAllEditors();
+				});
+
+				document.getElementById('load-posts-file').addEventListener('change', async (event) => {
+					const file = event.target.files?.[0];
+					const status = document.getElementById('import-status');
+					if (!file) {
+						return;
+					}
+					try {
+						const sourceText = await file.text();
+						const sandbox = {};
+						const loader = new Function('window', sourceText);
+						loader(sandbox);
+						if (!sandbox.BRUNO_BLOG_DATA || !Array.isArray(sandbox.BRUNO_BLOG_DATA.posts)) {
+							throw new Error('Keine gültige BRUNO_BLOG_DATA-Struktur gefunden.');
+						}
+						loadedBlogFile = sandbox.BRUNO_BLOG_DATA;
+						editingLoadedIndex = -1;
+						renderLoadedPostsSelector();
+						updateFullFileExportBar();
+						status.textContent = `${loadedBlogFile.posts.length} Beiträge aus ${file.name} geladen.`;
+					} catch (error) {
+						status.textContent = `Fehler beim Laden: ${error instanceof Error ? error.message : 'Unbekannter Fehler'}`;
+					}
+				});
+
+				document.getElementById('edit-selected-post-button').addEventListener('click', () => {
+					if (!loadedBlogFile) {
+						return;
+					}
+					const index = Number(document.getElementById('loaded-posts-select').value);
+					const selectedPost = loadedBlogFile.posts[index];
+					if (!selectedPost) {
+						return;
+					}
+					editingLoadedIndex = index;
+					state = convertPostObjectToDraftState(selectedPost);
+					slugManuallyEdited = true;
+					renderAllEditors();
+					document.getElementById('import-status').textContent = `Beitrag „${state.title}“ zum Bearbeiten geladen.`;
+				});
+
+				document.getElementById('clone-selected-post-button').addEventListener('click', () => {
+					if (!loadedBlogFile) {
+						return;
+					}
+					const index = Number(document.getElementById('loaded-posts-select').value);
+					const selectedPost = loadedBlogFile.posts[index];
+					if (!selectedPost) {
+						return;
+					}
+					editingLoadedIndex = -1;
+					state = convertPostObjectToDraftState(selectedPost);
+					state.publishedLocal = getCurrentLocalDateTimeInput();
+					state.updatedLocal = '';
+					state.slug = `${state.slug}-kopie`;
+					slugManuallyEdited = false;
+					renderAllEditors();
+					document.getElementById('import-status').textContent = 'Beitrag als neue Vorlage geladen.';
+				});
+
+				document.getElementById('detach-loaded-file-button').addEventListener('click', () => {
+					loadedBlogFile = null;
+					editingLoadedIndex = -1;
+					document.getElementById('load-posts-file').value = '';
+					renderLoadedPostsSelector();
+					updateFullFileExportBar();
+					document.getElementById('import-status').textContent = 'Geladene posts.js entkoppelt.';
+				});
+
+				document.getElementById('import-pasted-post-button').addEventListener('click', () => {
+					const rawInput = document.getElementById('paste-post-input').value.trim().replace(/,\s*$/, '');
+					const status = document.getElementById('import-status');
+					if (!rawInput) {
+						status.textContent = 'Bitte zuerst ein Beitrags-Objekt einfügen.';
+						return;
+					}
+					try {
+						const parsed = new Function(`return (${rawInput});`)();
+						if (!parsed || typeof parsed !== 'object') {
+							throw new Error('Kein gültiges JavaScript-Objekt.');
+						}
+						editingLoadedIndex = -1;
+						state = convertPostObjectToDraftState(parsed);
+						slugManuallyEdited = Boolean(state.slug);
+						renderAllEditors();
+						status.textContent = `Beitrag „${state.title || state.slug}“ erfolgreich geladen.`;
+					} catch (error) {
+						status.textContent = `Konnte Beitrag nicht einlesen: ${error instanceof Error ? error.message : 'Syntaxfehler'}`;
+					}
+				});
+			}
+
+			loadDraftFromLocalStorage();
+			bindEvents();
+			renderAllEditors();
+		})();
+	</script>
+</body>
+</html>
