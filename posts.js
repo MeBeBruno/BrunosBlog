@@ -57,5 +57,24 @@ window.BRUNO_BLOG_DATA = {
 				}
 			]
 		},
+		{
+			slug: 'ein-jahr-snb',
+			title: 'Ein Jahr SnB!',
+			published: '2026-07-01T00:00:00+02:00',
+			updated: '2026-12-04T19:09:00+01:00',
+			section: 'Persönliches',
+			tags: ['Beziehung', 'Samma', 'Jahrestag'],
+			blocks: [
+				{
+					type: 'paragraph',
+					text: 'Nun sind wir schon *ein* Jahr zusammen. Ich habe echt schöne Momente mit dir erlebt Samma. Ich lieeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee…eeeeeeeeeeeeeebe dich!'
+				},
+				{
+					type: 'code',
+					language: 'py',
+					content: 'for message in range(1000):\n    print("Ich liebe dich!")'
+				}
+			]
+		},
 	]
 };
