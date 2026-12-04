@@ -10,8 +10,9 @@
 	--color-focus: var(--color-accent);
 	--color-selection-bg: color-mix(in srgb, var(--color-accent) 18%, transparent);
 
-	--font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-	--font-serif: ui-serif, 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
+	--font-sans: system-ui, sans-serif;
+	--font-serif: ui-serif, serif;
+	--font-mono: ui-monospace, monospace;
 
 	--text-xs: clamp(0.78rem, 0.76rem + 0.1vw, 0.84rem);
 	--text-sm: clamp(0.88rem, 0.86rem + 0.12vw, 0.94rem);
@@ -485,7 +486,7 @@ a:hover {
 .prose code,
 .prose kbd,
 .prose samp {
-	font-family: var(--font-sans);
+	font-family: var(--font-mono);
 	font-size: 0.86em;
 	hyphens: none;
 	overflow-wrap: anywhere;
